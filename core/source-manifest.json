@@ -64,6 +64,11 @@
       "path": "core/contract-review-plan.js",
       "sha256": "813b4c616d1a4be2ac55d0447857783811e39fad53c81a9e9319c3c4793b992e",
       "scope": "New isolated deterministic planner; no inference executor or runtime/UI integration."
+    },
+    {
+      "path": "core/contract-review-evidence.js",
+      "sha256": "b83da4817bbc7ec048f88bb889fdf97626b59bf1da797677d162d95d3474130d",
+      "scope": "New isolated candidate-response and selected-source evidence validator/render adapter; no executor or runtime/UI integration."
     }
   ]
 }

@@ -7,7 +7,9 @@ import {
   preflightContractReview, runContractReview,
   validateContractReview, renderContractReview,
   planContractReview, validateReviewIndex,
-  reviewPairSchedule, materializeReviewPair, planReviewEvidenceBundle
+  reviewPairSchedule, materializeReviewPair, planReviewEvidenceBundle,
+  validateReviewCandidates, prepareCandidateEvidence,
+  validateReviewEvidence, renderReviewEvidence
 } from './src/review-core.js';
 ```
 
@@ -23,6 +25,16 @@ runContractReview({job, document, request, options: {thinking: false},
 `request.partyRole` — `buyer|seller`, `instructions` — до 6000 символов. Считаются фактические байты UTF-8 сериализованного массива messages, включая system/schema. Лимит 24 000 не увеличен. Один вызов с `responseFormat: 'json'`, `maxTokens: 6000`; reasoning по умолчанию false. Ошибки JSON, цитат, транспорта и `outputComplete:false` не исправляются скрытыми повторами. Схема различает условие договора, условный риск, предполагаемый внутренний конфликт и вопрос. Совпадение цитат не доказывает толкование. `semanticCompletenessEstablished` всегда false.
 
 Все 13 исходных проверок перенесены и проходят на собранном браузерном ESM-модуле с теми же crypto/transport aliases и Buffer shim. Их смысл — технические границы, не проверка суждений живой модели. Отдельные смысловые опыты корневого агента учитываются самостоятельными артефактами; здесь они не объявляются пройденными.
+
+## Фактический контроль модели — 28 ноября 2026
+
+Кандидат **не принят для замены рабочего разбора рисков**. На неизменном однопроходном SHA, указанном выше, проведены ограниченные локальные проверки `qwen3.5:9b`:
+
+- S01, `thinking:false`: один ответ прошёл проверку структуры и точных цитат, распознал противоречие частичной поставки, но выдумал необратимость аванса. Ни условие об авансе, ни сценарий просрочки не исключают последующую поставку или возврат. Это существенная смысловая ошибка.
+- S04, `thinking:false`: один запрос завершился таймаутом 300048 мс без ответа. Различение общего правила и явного исключения не оценено.
+- S01, `thinking:true`: в фактическом запросе изменился только `think`; один запрос завершился таймаутом 300020 мс без ответа. Смысл не оценён. Seed не задан; из этого ограниченного опыта не следует общий причинный вывод о качестве режима.
+
+Автоматических повторов и исправления ответов не было. Исходные запросы/ответы и проверки сохранены локально в `output/review-pilot/2026-11-28T14-24-40.733Z`, `output/review-pilot/2026-11-28T14-33-32.833Z` и `output/acceptance-review/*independent-review*`. Эти артефакты не входят в публичную сборку. Техническая готовность планировщика и адаптера не отменяет выявленную смысловую ошибку; исполнитель длинного маршрута и замена UI остаются неподключёнными.
 
 ## Граница планировщика длинного источника
 
@@ -78,12 +90,51 @@ context = {
 
 `planReviewEvidenceBundle(plan, {id, focusClauseIds})` извлекает полные оригиналы focus, выбранные определения/приоритет и транзитивное замыкание известных target links. Цикл ссылок не зацикливает планировщик. Неизвестные приложения/отсылки остаются в `unresolvedDependencies` вместе с исходными цитатами. Если целый набор не помещается, `original_dependency_bundle_context_overflow` содержит все включённые IDs/sourcePositions и точный размер; prompt не сокращается и `messages: null`.
 
+## Кандидаты и разбор выбранных оригиналов
+
+`core/contract-review-evidence.js` — отдельный чистый адаптер. Он не запускает модель и не подключён к UI/engine. Однопроходный модуль и планировщик сохранены без изменений.
+
+```js
+const candidateInput = {
+  position: pairPosition,
+  sourceSha256: plan.source.sha256,
+  pairInputSha256: actualPair.inputSha256,
+  indexResponses: actualIndexEnvelopes,
+  response: {
+    candidates: [{observationIds: ['I1:F2:O1', 'I3:F10:O1'], question: '…'}],
+    outputComplete: true
+  }
+};
+const checked = validateReviewCandidates(plan, candidateInput);
+const candidateId = checked.candidates[0].id; // назначен кодом
+const bundle = prepareCandidateEvidence(plan, {candidateInput, candidateId});
+// status: planned | blocked; здесь вызова модели нет
+const review = validateReviewEvidence(plan, {
+  candidateInput, candidateId, sourceSha256: plan.source.sha256,
+  bundleInputSha256: bundle.inputSha256, response: actualEvidenceResponse
+});
+const text = renderReviewEvidence(review);
+```
+
+Кандидат проверяется против **заново материализованного точного парного запроса** и его исходных индексов. `sourceSha256` и `pairInputSha256` обязательны. Допустимы только реальные observation IDs из этой пары; неизвестные/чужие ID и повтор ID внутри кандидата отвергаются. Повторный кандидат с тем же набором наблюдений также отклоняется, даже при другом вопросе. Наблюдение может участвовать в разных неповторяющихся наборах. Модель не задаёт IDs договоров/пунктов: `focusClauseIds` вычисляются по сохранённым наблюдениям в исходном порядке. Производные entries в присланном index envelope игнорируются и пересоздаются из raw response.
+
+`prepareCandidateEvidence` сначала повторяет эту проверку, затем получает полные focus-пункты и замыкание **явно выбранных** зависимостей через замороженный планировщик. В точный payload дополнительно входят source ID/SHA и черновой вопрос/ID кандидата. Реальный размер пересчитывается после этих полей: прежний помещавшийся bundle может получить `candidate_evidence_context_overflow`. В таком случае сохраняются все исходные позиции и bytes/SHA, `messages:null`; текст не обрезается. После иной формулировки вопроса или удаления включённого определения/отсылки прежний SHA запроса не подходит.
+
+Цитаты ответа используют глобальные алиасы полного snapshot. Например, bundle из C2/C8/C10/C11/C12 остаётся именно таким, а не превращается в C1…C5. Перед общим валидатором стоит проверка разрешённых алиасов выбранного набора. Ссылка на реальный, но не переданный здесь пункт отклоняется. После этой границы цитата проверяется по полному immutable source: сохраняются реальные IDs, исходный номер, SHA пункта и точные UTF-16 start/end. Переносы, цифры и условия не нормализуются.
+
+Общая схема findings прежняя, но whole-document coverage и renderer **не используются**. Новый результат имеет `contextScope:'selected_original_evidence_bundle'`, списки включённых/цитированных/нецитированных включённых/исключённых пунктов, focus IDs, полные `sourcePositions`, выбранные зависимости и unresolved ссылки. `selectedInputComplete` означает наличие целых выбранных пунктов в подготовленном запросе; это не утверждение о всём договоре или выполнении сетевого вызова. `semanticCompletenessEstablished`, `globalAbsenceEstablished`, `definitionsComplete`, `referencesComplete` всегда false. Вопросы кандидатов и findings остаются `model_draft`.
+
+`outputComplete:false` вызывает отдельную ошибку `REVIEW_CANDIDATES_INCOMPLETE` с `partialCandidates` либо `REVIEW_EVIDENCE_INCOMPLETE` с `partialReview`. Неполный список кандидатов нельзя продвинуть в evidence-шаг; частичный evidence-результат можно показать только с явной отметкой незавершённости. `outputComplete:true`, включая пустой ответ, подтверждает лишь заявление модели о конце своего ответа, **не полноту смыслового поиска**. Ошибки источника, формы, цитат и бюджета сохраняются как технические отказы.
+
+Scoped renderer пишет «Проект разбора выбранного набора», показывает число включённых пунктов относительно полного источника, неразрешённые зависимости и все поля условного риска/обеих сторон конфликта. `fact` озаглавлен «Интерпретация выбранного условия»: точная цитата не превращает свободное statement модели в установленный факт. Не используется фраза «Все пункты переданы…». Пустые findings не трактуются как отсутствие риска. Показ после JSON roundtrip проверяет `validationSha256`; эта сумма выявляет изменение сохранённого объекта, **не является подписью или доказательством вызова модели**. Будущий executor обязан связывать envelope с собственным журналом actual request/response; сами эти чистые функции не могут доказать происхождение переданного response.
+
+13 дополнительных controlled browser-bundle tests проверяют связь с точным источником/парой, чужие и повторные IDs, sparse aliases, исходные смещения/SHA, попытку убрать зависимость, замену вопроса, оба уровня evidence overflow и actual pair overflow, незавершённые ответы и scoped render. Сеть и модель в этих тестах не вызываются; правильность толкования не устанавливается.
+
 ## Что ещё не реализовано
 
 - Исполнитель source-index → pair discovery → candidate validation → evidence review, checkpoint/resume и агрегированный журнал `completed/failed/blocked/skipped`. Сейчас материализация возвращает явный blocker; его выполнение и сохранение ещё не подключены.
-- Валидатор ответа поиска кандидатов и связывание выбранных observation IDs с candidate evidence. Планировщик не принимает модельное описание кандидата за подтверждённый конфликт.
 - Самостоятельное обнаружение всех определений, внешних приложений и отсылок. Выбор зависимостей сейчас явно предоставляется вызывающим кодом/оператором и не считается исчерпывающим.
-- Scope-specific validator/render/progress adapter для evidence bundles. **Нельзя передавать subset в прежние `runContractReview`/`renderContractReview` и показывать фразу о целом договоре.** Bundle prompt явно говорит `NOT the whole contract`; `executionImplemented:false`. Будущий валидатор обязан ограничить цитаты включёнными исходными алиасами, раскрыть их по полному immutable snapshot и сохранить `selected_original_evidence_bundle` в coverage/output. Он не должен перенумеровывать глобальные C-алиасы как новый договор.
+- Исполнитель и progress adapter для scoped evidence bundles. **Нельзя передавать subset в прежние `runContractReview`/`renderContractReview`**: для него реализован отдельный validator/render, но выполнение/прогресс ещё отсутствуют, `executionImplemented:false`.
 - Перепланирование фактически слишком большого pair/evidence пакета. Сейчас это явный отказ конкретного шага. Никакой этап не может превратить blocked в completed или сделать глобальный вывод об отсутствии условия.
 - Смысловая приемка на контрольных парах и длинных договорах. Все индексы и все их пары по-прежнему могут пропустить связь, неверно понять условие или сгенерировать ложный вывод. Структурное покрытие исходника не равно полноте анализа.
 
