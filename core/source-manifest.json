@@ -1,0 +1,57 @@
+{
+  "description": "Shared contract-workbench core at browser-port start; no runtime/user data.",
+  "files": [
+    {
+      "path": "core/engine.js",
+      "sha256": "c79545a9cd86320918fe8df79fe2ff324d9dc73f067046fdd1f7cc0b987a010f"
+    },
+    {
+      "path": "core/compare.js",
+      "sha256": "a1eb50cd098348014a3c58a6aaedf5b10f2b8e0dfcddef63d841e91884009ffa"
+    },
+    {
+      "path": "core/negotiation.js",
+      "sha256": "138c0c12333b5ac247db2da7b68c88c71d229f5fb84450e5b4968a99a32ed10d"
+    },
+    {
+      "path": "core/negotiation-revisions.js",
+      "sha256": "a5db8f5b4808e8875375a4657b32eafad93ecc1922d1d03446705162472cfa62"
+    },
+    {
+      "path": "core/text-patches.js",
+      "sha256": "3df81751cd10a17c0decf62c7268e9c559fb962a890158b5ce925affcd47beff"
+    },
+    {
+      "path": "core/legal-rules.js",
+      "sha256": "5d3f142a4a4d6a4332a351c78da54f62125f0a5c555e998c14e8b5db037510ab"
+    },
+    {
+      "path": "core/export.js",
+      "sha256": "cdc067355f597945a8d12e6611f7d90b8cfca5c899b07ed6344c51c95586ea48",
+      "upstreamSha256": "d44ab4b5bef4de1ce63a989bd965444f1899bade42275165629b5cc97ccfa983",
+      "portChanges": [
+        "Neutral model label; saved loopback Ollama/OpenAI or cloud OpenRouter connection shown in review metadata. JSON includes non-secret processingProvenance; no upstream file changed."
+      ]
+    },
+    {
+      "path": "core/translation-review.js",
+      "sha256": "acb72a4f66193bb3e39e3393a47d9d2543009cdbce76f1374af2dc69f590cedd"
+    },
+    {
+      "path": "core/revisions.js",
+      "sha256": "1439b2f97176756b11b40f85d10aa50cf9ee24da94fb16b56863a9317b9fccfd"
+    },
+    {
+      "path": "core/facts.js",
+      "sha256": "9d25034610597d417658887b8ead9460981b14790b73ea11629beab37f015ea9"
+    },
+    {
+      "path": "core/document-packets.js",
+      "sha256": "6e910bcbfb8e46fe4f5363ed3406a70ce74c0b5d4fda57dc765d7bf81f9199f1"
+    },
+    {
+      "path": "core/packet-export.js",
+      "sha256": "b6b6c67acfce5294d370c18ff80122f28392d1061e8f20870519770bd5cf581c"
+    }
+  ]
+}

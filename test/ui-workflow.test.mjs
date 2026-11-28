@@ -1,0 +1,196 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {webcrypto} from 'node:crypto';
+import {validateSettings as validateConnectionSettings} from '../src/transport.js';
+import {parseProject,createProject,exportProject,commitProjectReplacement,MAX_PROJECT_BYTES} from '../src/project.js';
+
+class Node {
+  constructor(){this.listeners=new Map();this.children=[];this.value='';this.hidden=false;this.disabled=false;this.textContent='';this.open=false;this.classList={add(){},remove(){},toggle(){}};}
+  append(...children){this.children.push(...children);}
+  replaceChildren(...children){this.children=children;}
+  setAttribute(){}
+  addEventListener(type,listener){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(listener);}
+  dispatch(type){for(const listener of this.listeners.get(type)||[])listener({target:this,preventDefault(){}});}
+  add(option){this.children.push(option);}
+  scrollIntoView(){}
+  showModal(){this.open=true;}
+  close(){this.open=false;this.dispatch('close');}
+  get childElementCount(){return this.children.length;}
+}
+function harness({execute,transport,persistError=false,save}={}){
+  const nodes=new Map(),saved=[],calls=[],toasts=[],preferences=new Map();const document={querySelector(selector){if(!nodes.has(selector))nodes.set(selector,new Node());return nodes.get(selector);},querySelectorAll(){return [];},createElement(){return new Node();},createTextNode(text){const node=new Node();node.textContent=text;return node;}};
+  const context=vm.createContext({document,crypto:webcrypto,structuredClone,AbortController,URL,console,setTimeout,clearTimeout,window:{addEventListener(){}},Option:function(text,value){return Object.assign(new Node(),{textContent:text,value});},location:{origin:'https://example.test'},localStorage:{setItem:(key,value)=>preferences.set(key,value),getItem:key=>preferences.get(key)||null},parseProject,exportProject,commitProjectReplacement,MAX_PROJECT_BYTES,saveWorkspace:async snapshot=>{saved.push(structuredClone(snapshot));if(save)await save(snapshot);if(persistError)throw Error('controlled quota failure');},loadWorkspace:async()=>({documents:[],jobs:[]}),clearWorkspace:async()=>{},runJob:execute||(async()=>{throw Error('unexpected engine call');}),complete:async(...args)=>{calls.push(args);return transport?transport(...args):'controlled';},applyTranslationReview:(job,payload)=>({version:1,overrides:payload.overrides}),captureToast:text=>toasts.push(text),reviewedTranslations:(job,row)=>row.translations||[],loadLegalContext:async()=>({ready:true}),legalSnapshotInfo:()=>({}),listModels:async()=>[],validateSettings:validateConnectionSettings});
+  let code=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'').replace(/^initialize\(\)\.catch.*$/m,'');
+  code+='\nrenderDocuments=renderConfiguration=renderSummary=renderTasks=renderQueue=renderResults=renderHistory=renderConnection=setBusyControls=()=>{};toast=captureToast;\nglobalThis.api={state,draftFor,multiDraft,setPrimary,buildTaskRequest,prepareRun,executeRun,recoverInterruptedJob,translationComplete,safeData,resultDraft,saveTranslation,renderRoleFields,setPartyRole,persist,savePackets,previewProjectFile,cancelProjectImport,confirmProjectImport,openPacket,replacementBlocked,restoreJob,requestError,rememberConnection,restoreConnection,openSettings,saveSettings,events,settingsDraftProviderChanged,settingsDraftEndpointChanged,setPacketController:controller=>{packetController=controller;}};';
+  vm.runInContext(code,context);return {...context.api,nodes,saved,calls,toasts,preferences};
+}
+const doc=id=>({id,name:id+'.txt',clauses:[{id:id+'-1',number:'1',text:'1. Source '+id}],text:'1. Source '+id});
+const request=(task,documentIds,provider='ollama')=>({task,documentIds,targetLanguages:['en'],instructions:'',settings:{provider,baseUrl:provider==='ollama'?'http://127.0.0.1:11434':'https://openrouter.ai/api/v1',model:provider==='ollama'?'local:test':'model:free'}});
+
+test('single-document facts, instructions and glossary survive A→B→A without crossing comparison scope',()=>{
+  const h=harness();h.state.documents=[doc('A'),doc('B')];h.setPrimary('A');
+  Object.assign(h.draftFor(),{partyRole:'buyer',jurisdiction:'RU',dealFacts:{amount:'1000'},glossary:[{source:'A term',translations:{en:'A translation'}}],instructions:{edit:'Only A edit',translate:'Only A translation'}});
+  h.setPrimary('B');assert.equal(h.buildTaskRequest('edit').instructions,'');assert.deepEqual(JSON.parse(JSON.stringify(h.buildTaskRequest('compliance').dealFacts)),{});assert.equal(h.buildTaskRequest('translate').glossary.length,0);
+  h.draftFor().instructions.edit='Only B edit';h.setPrimary('A');assert.equal(h.buildTaskRequest('edit').instructions,'Only A edit');assert.equal(h.buildTaskRequest('translate').instructions,'Only A translation');assert.equal(h.buildTaskRequest('compliance').dealFacts.amount,'1000');
+  h.state.comparisonIds=new Set(['A','B']);h.state.mergeBaseId='B';h.multiDraft().instructions.merge='Negotiation scope';h.multiDraft().partyRole='seller';
+  assert.equal(h.buildTaskRequest('merge').baseDocumentId,'B');assert.equal(h.buildTaskRequest('merge').instructions,'Negotiation scope');assert.equal(h.buildTaskRequest('edit').partyRole,'buyer');
+});
+
+test('cloud preparation stops at unchecked per-run consent without calling the engine or persisting the key',async()=>{
+  let executed=0;const h=harness({execute:async()=>{executed++;}});h.state.documents=[doc('A')];h.state.primaryId='A';h.state.settings={provider:'openrouter',baseUrl:'https://openrouter.ai/api/v1',model:'model:free'};h.state.apiKey='temporary-secret';
+  await h.prepareRun();assert.equal(executed,0);assert.equal(h.calls.length,0);assert.ok(h.state.pendingCloudRun);assert.equal(h.nodes.get('#cloud-consent-dialog').open,true);assert.equal(h.nodes.get('#cloud-consent').checked,false);assert.equal(h.nodes.get('#consent-run').disabled,true);assert.ok(!JSON.stringify(h.state.pendingCloudRun).includes('temporary-secret'));assert.equal(h.saved.length,0);
+});
+
+test('a failed local request remains a local failed job; no cloud fallback or key is persisted',async()=>{
+  const h=harness({execute:async({request,completeFn})=>{await completeFn(request.settings,[{role:'user',content:'synthetic'}]);},transport:()=>{throw Error('controlled local connection failure');}});h.state.apiKey='unrelated-memory-secret';
+  await h.executeRun({requests:[request('translate',['A'])],documents:[doc('A')]});
+  assert.equal(h.calls.length,1);assert.equal(h.calls[0][0].provider,'ollama');assert.equal(h.state.jobs[0].status,'failed');assert.match(h.state.jobs[0].error,/local connection/);assert.ok(!JSON.stringify(h.saved).includes('unrelated-memory-secret'));
+});
+
+test('cancellation keeps the completed fragment and cancels pending tasks without another engine call',async()=>{
+  let executed=0;let h;h=harness({execute:async({onProgress})=>{executed++;onProgress({done:1,total:2,result:{id:'partial',source:'synthetic',translations:[]}});h.state.controller.abort();throw Error('cancelled');}});
+  await h.executeRun({requests:[request('translate',['A']),request('edit',['A'])],documents:[doc('A')]});
+  assert.equal(executed,1);assert.equal(h.state.jobs[0].results.length,1);assert.equal(h.state.jobs[0].status,'cancelled');assert.equal(h.state.jobs[1].status,'cancelled');assert.equal(h.state.controller,null);
+});
+
+test('storage interrupted status is recovered into a terminal partial job without losing result/source links',()=>{
+  const h=harness(),job={status:'interrupted',task:'edit',documents:[doc('A')],results:[{id:'r',clauseId:'A-1',documentId:'A',source:'1. Source A',proposedText:'1. Revised'}],progress:{done:1,total:2}};const original=JSON.stringify(job.results);
+  assert.equal(h.recoverInterruptedJob(job),true);assert.equal(job.status,'failed');assert.equal(job.progress.done,1);assert.equal(JSON.stringify(job.results),original);assert.match(job.error,/автоматического повторного/);assert.equal(h.calls.length,0);
+});
+
+test('contract export completeness requires every source-linked clause and each selected language',()=>{
+  const h=harness(),source=doc('A');const job={status:'completed',task:'translate',documents:[source],request:{targetLanguages:['en','zh']},results:[{id:'r',documentId:'A',clauseId:'A-1',source:source.clauses[0].text,translations:[{language:'en',text:'English'}]}]};
+  assert.equal(h.translationComplete(job),false);job.results[0].translations.push({language:'zh',text:'中文'});assert.equal(h.translationComplete(job),true);job.results[0].source='wrong source';assert.equal(h.translationComplete(job),false);
+});
+
+
+test('failed IndexedDB save keeps translation review available but never claims durable success',async()=>{
+  const h=harness({persistError:true});const job={id:'job',task:'translate',status:'completed',request:{targetLanguages:['en']},documents:[doc('A')],results:[{id:'r',documentId:'A',clauseId:'A-1',source:'1. Source A',translations:[{language:'en',text:'Old'}]}]};
+  h.state.jobs=[job];h.state.viewJobId='job';h.nodes.set('#review-operator',Object.assign(new Node(),{value:'Test editor'}));
+  h.resultDraft(job).translations.set('r-en',{resultId:'r',language:'en',text:'Corrected'});
+  await h.saveTranslation();assert.equal(h.state.jobs[0].translationReview.overrides[0].text,'Corrected');assert.match(h.state.storageError,/quota/);assert.match(h.toasts.at(-1),/только в этой вкладке/);assert.doesNotMatch(h.toasts.at(-1),/перевода сохранены/);
+});
+
+
+test('translate plus risks exposes the primary role even while Translate is being configured',()=>{
+  const h=harness();h.state.documents=[doc('A')];h.state.primaryId='A';h.state.activeTask='translate';h.state.selectedTasks=new Set(['translate','risks']);
+  h.renderRoleFields();assert.equal(h.nodes.get('#party-field').hidden,false);assert.equal(h.nodes.get('#comparison-party-field').hidden,true);
+  h.setPartyRole('primary','buyer');assert.equal(h.buildTaskRequest('risks').partyRole,'buyer');assert.equal(h.state.activeTask,'translate');assert.match(h.nodes.get('#party-scope-hint').textContent,/A.txt/);
+});
+
+test('risks plus merge show separate primary and comparison roles without crossing scopes',()=>{
+  const h=harness();h.state.documents=[doc('A'),doc('B'),doc('C')];h.state.primaryId='A';h.state.comparisonIds=new Set(['A','B']);h.state.mergeBaseId='B';h.state.selectedTasks=new Set(['translate','risks','merge']);h.state.activeTask='translate';
+  h.renderRoleFields();assert.equal(h.nodes.get('#party-field').hidden,false);assert.equal(h.nodes.get('#comparison-party-field').hidden,false);
+  h.setPartyRole('primary','buyer');h.setPartyRole('comparison','seller');assert.equal(h.buildTaskRequest('risks').partyRole,'buyer');assert.equal(h.buildTaskRequest('merge').partyRole,'seller');
+  h.setPrimary('C');h.renderRoleFields();assert.equal(h.nodes.get('#party-role').value,'');assert.equal(h.nodes.get('#comparison-party-role').value,'seller');
+  h.state.comparisonIds=new Set(['B','C']);h.renderRoleFields();assert.equal(h.nodes.get('#comparison-party-role').value,'');
+  h.setPrimary('A');h.state.comparisonIds=new Set(['A','B']);h.renderRoleFields();assert.equal(h.buildTaskRequest('risks').partyRole,'buyer');assert.equal(h.buildTaskRequest('merge').partyRole,'seller');
+});
+
+
+test('project preview and cancellation leave current source, saved results and packets untouched',async()=>{
+  const h=harness();h.state.documents=[doc('A')];h.state.packets=[];
+  const incoming=createProject({documents:[doc('B')],jobs:[],packets:[]});
+  await h.previewProjectFile({name:'project.json',size:500,text:async()=>JSON.stringify(incoming)});
+  assert.equal(h.state.documents[0].id,'A');assert.equal(h.saved.length,0);assert.equal(h.state.pendingProject.workspace.documents[0].id,'B');assert.equal(h.nodes.get('#project-import-dialog').open,true);
+  h.cancelProjectImport();assert.equal(h.state.pendingProject,null);assert.equal(h.state.documents[0].id,'A');assert.equal(h.saved.length,0);
+});
+
+test('project replacement keeps visible source until write resolves, then clears old drafts without a model call',async()=>{
+  let release;const h=harness({save:()=>new Promise(resolve=>{release=resolve;})});h.state.documents=[doc('A')];h.state.primaryId='A';h.draftFor().dealFacts.amount='1000';h.state.apiKey='memory-secret';
+  h.state.pendingProject=parseProject(JSON.stringify(createProject({documents:[doc('B')],jobs:[],packets:[]})));
+  const work=h.confirmProjectImport();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(h.state.documents[0].id,'A');assert.equal(h.state.projectWorking,true);assert.equal(h.saved[0].documents[0].id,'B');
+  release();await work;assert.equal(h.state.documents[0].id,'B');assert.equal(h.state.primaryId,'B');assert.deepEqual(JSON.parse(JSON.stringify(h.draftFor().dealFacts)),{});assert.equal(h.state.pendingProject,null);assert.equal(h.state.apiKey,'');assert.equal(h.calls.length,0);
+});
+
+test('rejected project save retains old project and pending preview for a deliberate retry',async()=>{
+  const h=harness({persistError:true});h.state.documents=[doc('A')];h.state.pendingProject=parseProject(JSON.stringify(createProject({documents:[doc('B')],jobs:[],packets:[]})));
+  await h.confirmProjectImport();assert.equal(h.state.documents[0].id,'A');assert.equal(h.state.pendingProject.workspace.documents[0].id,'B');assert.equal(h.nodes.get('#project-import-error').hidden,false);assert.match(h.nodes.get('#project-import-error').textContent,/не заменён/);assert.equal(h.state.projectWorking,false);
+});
+
+test('packet save is durable before assignment; a queued ordinary save cannot restore old packets',async()=>{
+  let release;let writes=0;const h=harness({save:()=>++writes===1?new Promise(resolve=>{release=resolve;}):undefined});h.state.documents=[doc('A')];h.state.packets=[{id:'old'}];
+  const packetWrite=h.savePackets([{id:'new'}]);const ordinaryWrite=h.persist();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(h.state.packets[0].id,'old');assert.equal(h.saved.length,1);release();await Promise.all([packetWrite,ordinaryWrite]);assert.equal(h.state.packets[0].id,'new');assert.equal(h.saved.length,2);assert.equal(h.saved[1].packets[0].id,'new');
+});
+
+test('failed packet save keeps old state and blocks dirty or busy packet replacement',async()=>{
+  const h=harness({persistError:true});h.state.packets=[{id:'old'}];await assert.rejects(h.savePackets([{id:'new'}]),/quota/);assert.equal(h.state.packets[0].id,'old');
+  h.setPacketController({dirty:()=>true,busy:()=>false});assert.match(h.replacementBlocked(),/Сначала сохраните пакет/);
+  h.setPacketController({dirty:()=>false,busy:()=>true});assert.match(h.replacementBlocked(),/Дождитесь/);
+});
+
+test('packet entry from deleted-source result uses its exact job snapshot, not the current primary',async()=>{
+  const h=harness(),opens=[];h.setPacketController({busy:()=>false,open:async options=>opens.push(options)});h.state.documents=[doc('B')];h.state.primaryId='B';h.state.jobs=[{id:'codesA',task:'codes',documents:[doc('A')],request:{dealFacts:{amount:'10'}}}];h.state.viewJobId='codesA';
+  await h.openPacket(true);assert.equal(opens[0].document.id,'A');assert.equal(opens[0].documentId,'A');assert.equal(opens[0].jobId,'codesA');assert.equal(opens[0].facts.amount,'10');
+  await h.openPacket(false);assert.equal(opens[1].document.id,'B');assert.equal(opens[1].jobId,undefined);
+});
+
+
+test('a failed initial checkpoint prevents every model call and retains cancelled queued jobs',async()=>{
+  let executed=0;const h=harness({persistError:true,execute:async()=>{executed++;}});
+  await h.executeRun({requests:[request('translate',['A']),request('risks',['A'])],documents:[doc('A')]});
+  assert.equal(executed,0);assert.equal(h.calls.length,0);assert.equal(h.state.jobs.length,2);assert.ok(h.state.jobs.every(job=>job.status==='cancelled'));assert.match(h.toasts.at(-1),/не удалось сохранить/);
+});
+
+test('partial checkpoint failure stops before the next clause or task even when later writes succeed',async()=>{
+  let executed=0,writes=0;const h=harness({save:()=>{writes++;if(writes===3)throw Error('transient quota');},execute:async({request,completeFn,onProgress})=>{executed++;await completeFn(request.settings,[]);onProgress({done:1,total:2,result:{id:'r',documentId:'A',clauseId:'A-1',source:'1. Source A',translations:[]}});await completeFn(request.settings,[]);return {results:[],warnings:[]};}});
+  await h.executeRun({requests:[request('translate',['A']),request('risks',['A'])],documents:[doc('A')]});
+  assert.equal(executed,1);assert.equal(h.calls.length,1);assert.equal(h.state.jobs[0].results.length,1);assert.equal(h.state.jobs[0].status,'failed');assert.equal(h.state.jobs[1].status,'cancelled');assert.match(h.state.jobs[0].error,/не удалось сохранить/);
+});
+
+const groupJob=(id,task,ids,position,extra={})=>({id,task,status:'completed',documents:ids.map(doc),results:[],request:{...request(task,ids),...extra},group:{id:'group',position,total:3,inputPolicy:'original-documents'}});
+test('group restore from final legal result retains translation languages/glossary and scoped edit plan',()=>{
+  const h=harness();h.state.documents=[doc('A')];h.state.jobs=[groupJob('translate','translate',['A'],1,{targetLanguages:['en','zh'],glossary:[{source:'A',translations:{en:'A-en',zh:'A-zh'}}],instructions:'translation context'}),groupJob('edit','edit',['A'],2,{editPlan:[{clauseId:'A-1',instructions:'Replace A'}],partyRole:'buyer',instructions:'Keep amount'}),groupJob('codes','codes',['A'],3,{jurisdiction:'RU',dealFacts:{currency:'RUB'}})];
+  h.restoreJob('codes');assert.deepEqual([...h.state.selectedTasks],['translate','edit','codes']);assert.deepEqual([...h.buildTaskRequest('translate').targetLanguages],['en','zh']);assert.equal(h.buildTaskRequest('translate').glossary[0].translations.zh,'A-zh');assert.equal(h.buildTaskRequest('edit').editPlan[0].instructions,'Replace A');assert.equal(h.buildTaskRequest('edit').instructions,'Keep amount');assert.equal(h.buildTaskRequest('codes').dealFacts.currency,'RUB');
+});
+
+test('external group restore does not remap another primary document or comparison set',()=>{
+  const h=harness();h.state.documents=['A','B','C'].map(doc);h.state.jobs=[groupJob('ta','translate',['A'],1,{instructions:'Only A'}),groupJob('eb','edit',['B'],2,{instructions:'Only B',partyRole:'buyer'}),groupJob('cab','compare',['A','B'],3,{partyRole:'seller'})];
+  h.restoreJob('eb');assert.equal(h.state.primaryId,'B');assert.ok(!h.state.selectedTasks.has('translate'));assert.ok(h.state.selectedTasks.has('edit'));assert.equal(h.buildTaskRequest('edit').documentIds[0],'B');assert.equal(h.buildTaskRequest('edit').instructions,'Only B');h.restoreJob('ta');assert.equal(h.state.primaryId,'A');assert.ok(!h.state.selectedTasks.has('edit'));assert.equal(h.buildTaskRequest('translate').instructions,'Only A');
+  h.state.jobs=[groupJob('cab','compare',['A','B'],1),groupJob('mbc','merge',['B','C'],2,{baseDocumentId:'C'})];h.restoreJob('mbc');assert.deepEqual([...h.state.comparisonIds],['B','C']);assert.deepEqual([...h.state.selectedTasks],['merge']);assert.equal(h.buildTaskRequest('merge').baseDocumentId,'C');h.restoreJob('cab');assert.deepEqual([...h.state.comparisonIds],['A','B']);assert.deepEqual([...h.state.selectedTasks],['compare']);
+});
+
+test('history with a missing comparison source cannot silently rerun a narrowed set',()=>{
+  const h=harness();h.state.documents=['A','B'].map(doc);h.state.jobs=[groupJob('all','compare',['A','B','C'],1,{partyRole:'buyer'})];h.restoreJob('all');assert.equal(h.state.comparisonIds.size,3);assert.match(h.requestError('compare'),/часть исходников отсутствует/);
+});
+
+test('only validated nonsecret model preferences are remembered, never the current key',()=>{
+  const h=harness();h.state.settings={provider:'openai',baseUrl:'http://127.0.0.1:1234/v1',model:'local'};h.state.apiKey='secret';h.rememberConnection();const saved=[...h.preferences.values()][0];assert.ok(!saved.includes('secret'));assert.ok(!saved.includes('apiKey'));h.state.settings={};h.restoreConnection();assert.equal(h.state.settings.provider,'openai');assert.equal(h.state.settings.model,'local');
+});
+
+
+test('cancelled provider/key drafts never change the committed endpoint-credential pair in either direction',()=>{
+  for(const [provider,baseUrl,model,key,nextProvider,nextKey]of[
+    ['openrouter','https://openrouter.ai/api/v1','test:free','cloud-secret','openai','local-secret'],
+    ['openai','http://127.0.0.1:1234/v1','local','local-secret','openrouter','cloud-secret']
+  ]){
+    const h=harness();h.events();h.state.settings={provider,baseUrl,model};h.state.apiKey=key;h.openSettings();
+    h.nodes.get('#provider').value=nextProvider;h.nodes.get('#provider').dispatch('change');assert.equal(h.state.apiKey,key);
+    h.nodes.get('#api-key').value=nextKey;h.nodes.get('#api-key').dispatch('input');h.nodes.get('#settings-dialog').close();
+    assert.deepEqual({...h.state.settings},{provider,baseUrl,model});assert.equal(h.state.apiKey,key);assert.equal(h.nodes.get('#api-key').value,'');assert.equal(h.saved.length,0);
+  }
+});
+
+test('save commits the new provider/address/key together and persists only nonsecret settings',()=>{
+  const h=harness();h.events();h.state.settings={provider:'openrouter',baseUrl:'https://openrouter.ai/api/v1',model:'old:free'};h.state.apiKey='cloud-secret';h.openSettings();
+  h.nodes.get('#provider').value='openai';h.nodes.get('#provider').dispatch('change');h.nodes.get('#api-key').value='local-secret';h.nodes.get('#model-select').value='local';h.saveSettings();
+  assert.equal(h.state.settings.provider,'openai');assert.equal(h.state.settings.baseUrl,'http://127.0.0.1:1234/v1');assert.equal(h.state.apiKey,'local-secret');assert.ok(![...h.preferences.values()].join('').includes('secret'));assert.equal(h.nodes.get('#api-key').value,'');
+});
+
+test('changing local endpoint clears the draft key, cancel retains old binding, explicit save binds a new key',()=>{
+  const h=harness();h.events();h.state.settings={provider:'openai',baseUrl:'http://127.0.0.1:1234/v1',model:'local'};h.state.apiKey='old-endpoint-key';h.openSettings();
+  h.nodes.get('#base-url').value='http://127.0.0.1:4321/v1';h.nodes.get('#base-url').dispatch('input');assert.equal(h.nodes.get('#api-key').value,'');assert.equal(h.state.apiKey,'old-endpoint-key');h.nodes.get('#settings-dialog').close();assert.equal(h.state.settings.baseUrl,'http://127.0.0.1:1234/v1');
+  h.openSettings();h.nodes.get('#base-url').value='http://127.0.0.1:4321/v1';h.nodes.get('#base-url').dispatch('input');h.nodes.get('#api-key').value='new-endpoint-key';h.nodes.get('#model-select').value='new-model';h.saveSettings();assert.equal(h.state.settings.baseUrl,'http://127.0.0.1:4321/v1');assert.equal(h.state.apiKey,'new-endpoint-key');
+  h.openSettings();h.nodes.get('#api-key').value='draft-key';h.nodes.get('#forget-key').dispatch('click');assert.equal(h.state.apiKey,'');assert.equal(h.nodes.get('#api-key').value,'');
+});
+
+
+test('invalid endpoint cannot partially commit a replacement key or provider',()=>{
+  const h=harness();h.events();h.state.settings={provider:'openai',baseUrl:'http://127.0.0.1:1234/v1',model:'local'};h.state.apiKey='bound-key';h.openSettings();
+  h.nodes.get('#base-url').value='https://unrelated.example/v1';h.nodes.get('#base-url').dispatch('input');h.nodes.get('#api-key').value='replacement-key';h.nodes.get('#model-select').value='other';h.saveSettings();
+  assert.equal(h.state.settings.baseUrl,'http://127.0.0.1:1234/v1');assert.equal(h.state.apiKey,'bound-key');assert.equal(h.nodes.get('#settings-dialog').open,true);assert.equal(h.preferences.size,0);
+});

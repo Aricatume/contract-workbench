@@ -1,0 +1,18 @@
+{
+  "protocol": "contract-legal-vault/1",
+  "corpusVersion": "ru-import-vault-2026-11-28-r1",
+  "cards": [
+    "10 Нормы/ru-181i-4.3-import-threshold.md",
+    "10 Нормы/ru-181i-5.1-registration.md",
+    "10 Нормы/ru-181i-5.6-import-documents.md",
+    "10 Нормы/ru-181i-app1-11100.md",
+    "10 Нормы/ru-181i-app1-11200.md",
+    "30 Покрытие/ru-import-compliance.md",
+    "30 Покрытие/ru-import-codes.md",
+    "20 Правила/ru-import-threshold.md",
+    "20 Правила/ru-import-registration.md",
+    "20 Правила/ru-import-bank-documents.md",
+    "20 Правила/ru-import-vo-11100.md",
+    "20 Правила/ru-import-vo-11200.md"
+  ]
+}

@@ -1,0 +1,98 @@
+[
+  {
+    "id": "181i-original-2017",
+    "url": "https://cbr.ru/Queries/XsltBlock/File/105012/-1/1930-1931",
+    "retrievedAt": "2026-11-28",
+    "file": "40 Источники/PDF/181i-original-2017.pdf",
+    "sha256": "7904794d95f33b1f4295d0b951f28b44c988d05925c37fbd72683d8d518e16a8",
+    "bytes": 542942
+  },
+  {
+    "id": "4855u-bulletin-2018",
+    "url": "https://cbr.ru/Queries/XsltBlock/File/105012/-1/2026",
+    "retrievedAt": "2026-11-28",
+    "file": "40 Источники/PDF/4855u-bulletin-2018.pdf",
+    "sha256": "16cad74e681ce545aa09b40188441517cdc372b8a0e31dfc96a69cc0c6d1c23c",
+    "bytes": 466978
+  },
+  {
+    "id": "6062u-bulletin-2022",
+    "url": "https://www.cbr.ru/Queries/XsltBlock/File/131643/-1/2362",
+    "retrievedAt": "2026-11-28",
+    "file": "40 Источники/PDF/6062u-bulletin-2022.pdf",
+    "sha256": "c612cfff9b82579ffaa91aa43dc9fd845e7ebca736adbefa3a75d3213e3a1630",
+    "bytes": 584249
+  },
+  {
+    "id": "6663u-2024",
+    "url": "https://www.cbr.ru/Queries/UniDbQuery/File/90134/4010",
+    "retrievedAt": "2026-11-28",
+    "file": "40 Источники/PDF/6663u-2024.pdf",
+    "sha256": "d48f33f1d45f9f90d85683ea27141ab04076346c5bc6df1b88a78359f910192a",
+    "bytes": 3776741
+  },
+  {
+    "id": "6819u-bulletin-2024",
+    "url": "https://www.cbr.ru/Queries/XsltBlock/File/131643/-1/2524",
+    "retrievedAt": "2026-11-28",
+    "file": "40 Источники/PDF/6819u-bulletin-2024.pdf",
+    "sha256": "67e62fc55253268b3c3bd768dae3f1643862759c88153c1458a9d99fa149b509",
+    "bytes": 987088
+  },
+  {
+    "id": "7255u-bulletin-2025",
+    "url": "https://cbr.ru/Queries/XsltBlock/File/131643/-1/2589",
+    "retrievedAt": "2026-11-28",
+    "file": "40 Источники/PDF/7255u-bulletin-2025.pdf",
+    "sha256": "e00f996bc081cdde9fee33b4433c31f22800623ce1881e86ac6e6fc24d2fcb09",
+    "bytes": 959225
+  },
+  {
+    "id": "7333u-bulletin-2026",
+    "url": "https://www.cbr.ru/Queries/XsltBlock/File/185926/-1/2604",
+    "retrievedAt": "2026-11-28",
+    "file": "40 Источники/PDF/7333u-bulletin-2026.pdf",
+    "sha256": "6ac1ec69824c362986ea35bb4b585b0c1ca97ab23b6781c9fd1a6c5b6359a9f6",
+    "bytes": 556516
+  },
+  {
+    "id": "7489u-2026-future",
+    "url": "https://www.cbr.ru/Queries/UniDbQuery/File/90134/8629",
+    "retrievedAt": "2026-11-28",
+    "file": "40 Источники/PDF/7489u-2026-future.pdf",
+    "sha256": "450fc678fef29420c10f8b4fc6550a4239000b656c6c52f7a36455690b47f5af",
+    "bytes": 2122197
+  },
+  {
+    "id": "6663u-bulletin-2024",
+    "url": "https://www.cbr.ru/Queries/XsltBlock/File/131643/-1/2488",
+    "retrievedAt": "2026-11-28",
+    "file": "40 Источники/PDF/6663u-bulletin-2024.pdf",
+    "sha256": "2ac6cc4b25d6268f0fc530d93d0f391e1d8dc407cfb4b7a891f595d43a664ed9",
+    "bytes": 590481
+  },
+  {
+    "id": "4629u-2017",
+    "url": "https://www.cbr.ru/queries/unidbquery/file/90134?fileid=442",
+    "retrievedAt": "2026-11-28",
+    "file": "40 Источники/PDF/4629u-2017.pdf",
+    "sha256": "1bfb0bf1b3849cd57af57a4d3c2b2b8bb00bf1d594e7600e7134b7279e2e3dd6",
+    "bytes": 148563
+  },
+  {
+    "id": "137i-bulletin-2011",
+    "url": "https://www.cbr.ru/Queries/XsltBlock/File/105012/-1/1297",
+    "retrievedAt": "2026-11-28",
+    "file": "40 Источники/PDF/137i-bulletin-2011.pdf",
+    "sha256": "304a3f09bea32f7b621215fb1cfb41e6ccc0064b7c0f1ce28eff7040736a6b06",
+    "bytes": 234097
+  },
+  {
+    "id": "181i-signed-2017",
+    "url": "https://www.cbr.ru/Queries/UniDbQuery/File/90134/408",
+    "retrievedAt": "2026-11-28",
+    "file": "40 Источники/PDF/181i-signed-2017.pdf",
+    "sha256": "baa389e8f2485b506c85d4c22405e3ed845a040e6be2917de011dda2893bf9f9",
+    "bytes": 8370821
+  }
+]

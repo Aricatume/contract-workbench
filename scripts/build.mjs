@@ -1,0 +1,26 @@
+import { build } from 'esbuild';
+import { mkdir, rm, cp, copyFile, writeFile, readFile } from 'node:fs/promises';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const dist=resolve(root,'dist');
+execFileSync(process.execPath,[resolve(root,'scripts/build-legal-snapshot.mjs')],{cwd:root,stdio:'inherit'});
+await rm(dist,{recursive:true,force:true});await mkdir(dist,{recursive:true});
+const aliases={name:'browser-core',setup(b){
+ b.onResolve({filter:/^node:crypto$/},()=>({path:resolve(root,'src/crypto.js')}));
+ b.onResolve({filter:/^\.\/llm\.js$/},args=>args.importer.includes('/core/')?({path:resolve(root,'src/transport.js')}):null);
+}};
+await build({entryPoints:[resolve(root,'src/app.js')],outfile:resolve(dist,'app.js'),bundle:true,platform:'browser',format:'esm',target:['es2022'],inject:[resolve(root,'src/globals.js')],plugins:[aliases],define:{'import.meta.env.BASE_URL':'"./"','process.env.NODE_ENV':'"production"'},minify:true,legalComments:'linked',sourcemap:false});
+const csp="default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' http://127.0.0.1:* http://localhost:* https://127.0.0.1:* https://localhost:* https://openrouter.ai; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'";
+const html=(await readFile(resolve(root,'index.html'),'utf8')).replace('src="./src/app.js"','src="./app.js"').replace('<head>','<head>\n  <meta http-equiv="Content-Security-Policy" content="'+csp+'">\n  <meta name="referrer" content="no-referrer">');
+await writeFile(resolve(dist,'index.html'),html);
+await copyFile(resolve(root,'styles.css'),resolve(dist,'styles.css'));
+await cp(resolve(root,'public'),dist,{recursive:true});
+await copyFile(resolve(root,'node_modules/pdfjs-dist/build/pdf.worker.min.mjs'),resolve(dist,'pdf.worker.min.mjs'));
+await mkdir(resolve(dist,'cmaps'),{recursive:true});
+await cp(resolve(root,'node_modules/pdfjs-dist/cmaps'),resolve(dist,'cmaps'),{recursive:true});
+await cp(resolve(root,'node_modules/pdfjs-dist/standard_fonts'),resolve(dist,'standard_fonts'),{recursive:true});
+await writeFile(resolve(dist,'.nojekyll'),'');
+console.log('Static browser application built in dist/');

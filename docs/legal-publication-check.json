@@ -1,0 +1,31 @@
+{
+  "protocol": "legal-publication-check/1",
+  "sourceFilesUnchanged": 28,
+  "publicFilesMatch": 28,
+  "publicTextFilesScanned": 19,
+  "privatePathMatches": 0,
+  "normCount": 5,
+  "ruleCount": 5,
+  "coverageCount": 2,
+  "pdfCount": 12,
+  "tests": {
+    "command": "node --test test/legal-public.test.mjs",
+    "passed": 8,
+    "failed": 0
+  },
+  "snapshotSha256": "4c5f2334c84d0a52a3c46b96f036524bbd797360d4ef282ca41ab67fc9fbbd1e",
+  "zip": {
+    "file": "legal-vault.zip",
+    "sha256": "465c476aef9f025ce4ef54e20a05f678f63829fc77cca118faecd797f957dfce",
+    "bytes": 18164134,
+    "files": 28,
+    "roundtripVerified": true
+  },
+  "newAttestation": false,
+  "networkRequests": 0,
+  "modelCalls": 0,
+  "limits": [
+    "Static/source and mocked-browser verification; live public deployment is checked separately.",
+    "Device date is the static browser clock trust boundary."
+  ]
+}

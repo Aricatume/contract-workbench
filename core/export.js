@@ -1,0 +1,162 @@
+import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, HeadingLevel, AlignmentType, Footer, PageNumber, BorderStyle } from 'docx';
+import { reviewedTranslations, translationReviewSummary, validateTranslationReview } from './translation-review.js';
+
+const TASK_NAMES = { translate: 'Перевод', risks: 'Риски', suggest: 'Предложения правок', edit: 'Правки пользователя', compare: 'Сравнение договоров', merge: 'Переговорная редакция', compliance: 'Разбор по валютным нормам', codes: 'Подготовка кодов и документов' };
+const contractReviewNotice = job => job.translationReview ? ['Перевод включает редакторские исправления; исходные ответы и история доступны в JSON-выгрузке.'] : [];
+
+function processingProvenance(job) {
+  if (job.method === 'deterministic') return { mode: 'deterministic', provider: null, basis: 'job_method' };
+  const provider = job.request?.settings?.provider || null;
+  let localEndpoint = false;
+  try { const url = new URL(job.request?.settings?.baseUrl); localEndpoint = ['http:', 'https:'].includes(url.protocol) && ['localhost', '127.0.0.1'].includes(url.hostname) && !url.username && !url.password; } catch {}
+  return { mode: ['ollama', 'openai'].includes(provider) && localEndpoint ? 'local' : provider === 'openrouter' ? 'cloud' : 'not_established', provider, basis: 'saved_request_settings' };
+}
+
+function metadata(job) {
+  const processing = processingProvenance(job);
+  const connection = { local: processing.provider === 'openai' ? 'Локальный OpenAI-совместимый API' : 'Локальное подключение к Ollama', cloud: 'Облачный OpenRouter', not_established: 'Не установлено' };
+  const rows = [
+    ['Задача', TASK_NAMES[job.task] || job.task],
+    ['Идентификатор', job.id],
+    ['Начат', job.createdAt || 'не установлено'],
+    ['Статус', job.status],
+    ['Способ обработки',job.method==='deterministic'?'Детерминированные правила по сведениям пользователя':'Модель; проверяемые расчёты выполняются кодом'],
+    ...(job.method==='deterministic'?[]:[['Подключение модели (по сохранённым настройкам)', connection[processing.mode]], ['Провайдер', processing.provider || 'не установлено'], ['Модель', job.request?.settings?.model || 'не установлено']]),
+    ['Роль', job.request?.partyRole === 'seller' ? 'Продавец' : 'Покупатель'],
+    ['Документы', (job.documents || []).map(document => document.name).join('; ') || 'См. исходные пункты'],
+    ['Готово фрагментов', String(job.results?.length || 0)]
+  ];
+  if(job.request?.instructions) rows.push(['Указания пользователя',job.request.instructions]);
+  for(const line of translationReviewSummary(job)) rows.push(['Редакция перевода',line]);
+  const labels={buyerResidency:'Резидентство покупателя',sellerResidency:'Резидентство продавца',sellerCountry:'Страна продавца',goodsDirection:'Движение товара',goodsImported:'Товар уже ввезён',amount:'Сумма',currency:'Валюта',rubEquivalent:'Эквивалент в рублях',advancePercent:'Аванс, %',contractDate:'Дата договора',deliveryDate:'Срок поставки',bank:'Банк',productDescription:'Описание товара',composition:'Состав',purpose:'Назначение',paymentType:'Характер платежа',mixedContract:'Смешанный договор'};
+  for(const [key,value] of Object.entries(job.request?.dealFacts || {})) if(value && value!=='unknown' && labels[key]) rows.push([`${labels[key]} (со слов пользователя)`,value]);
+  return rows;
+}
+
+function warningList(job) {
+  return [...new Set([
+    'Черновик для проверки человеком. Вывод модели не подтверждает точность перевода или соответствие законодательству.',
+    ...(job.status !== 'completed' ? ['НЕПОЛНЫЙ РЕЗУЛЬТАТ: обработка не завершена. В выгрузке только полученные фрагменты.'] : []),
+    ...(job.warnings || []),
+    ...(job.documents || []).flatMap(document => document.warnings || []),
+    ...(job.error ? [`Ошибка: ${job.error}`] : [])
+  ])];
+}
+
+function citationText(citation) {
+  const url = citation.url || citation.source?.url || '';
+  return `${citation.id || ''} — ${citation.title || citation.source?.title || 'Источник'}${citation.provision ? `; ${citation.provision}` : ''}${citation.revision ? `; редакция ${citation.revision}` : ''}${url ? `\n${url}` : ''}`;
+}
+
+function markdown(job) {
+  const lines = ['# Договор · рабочий черновик', '', ...metadata(job).map(([name, value]) => `- ${name}: ${value}`), '', '## Ограничения', '', ...warningList(job).map(warning => `- ${warning}`), ''];
+  for (const result of job.results || []) {
+    lines.push(`## Пункт ${result.number}`, '', '### Оригинал', '', result.source, '');
+    const translations=reviewedTranslations(job,result);
+    if(translations.length) for(const translation of translations) lines.push(`### ${translation.language.toUpperCase()}${translation.operatorEdited?' — операторская редакция':''}`, '', translation.text, '');
+    else lines.push('### Черновик', '', result.output, '');
+    if (result.warnings?.length) lines.push('### Требует внимания', '', ...result.warnings.map(warning => `- ${warning}`), '');
+    if (result.citations?.length) lines.push('### Источники', '', ...result.citations.map(citationText), '');
+  }
+  return lines.join('\n');
+}
+
+const p = (text, options = {}) => new Paragraph({ ...options, children: [new TextRun({ text: String(text ?? ''), ...options.run })] });
+const paragraphs = text => String(text || '').split('\n').map(line => p(line, { spacing: { after: 90 } }));
+function cell(text, width, header = false) {
+  return new TableCell({ width: { size: width, type: WidthType.PERCENTAGE }, shading: header ? { fill: 'E8EEF4' } : undefined, margins: { top: 120, bottom: 120, left: 120, right: 120 }, children: header ? [p(text, { run: { bold: true } })] : paragraphs(text) });
+}
+
+function contractSections(job) {
+  if(job.status!=='completed' || job.task!=='translate' || job.documents?.length!==1) throw new Error('Текст договора доступен после завершённого перевода одного документа. Для правок сначала соберите выбранную редакцию.');
+  const source=job.documents[0], byClause=new Map(job.results.map(r=>[r.clauseId,r]));
+  if(byClause.size!==source.clauses.length || job.results.length!==source.clauses.length) throw new Error('Не все пункты договора обработаны.');
+  const expected=job.request?.targetLanguages || [];
+  return source.clauses.map(c=>{
+    const r=byClause.get(c.id);
+    if(!r || r.source!==c.text || !expected.length || r.translations?.length!==expected.length || expected.some(lang=>r.translations.filter(t=>t.language===lang&&typeof t.text==='string'&&t.text.trim()).length!==1)) throw new Error('Переводы не покрывают все пункты и языки.');
+    return {source:c.text,translations:reviewedTranslations(job,r),kind:c.kind};
+  });
+}
+
+function contractContent(text,kind) {
+  if(kind!=='table') {
+    // Preserve paired signature fields as columns, rather than relying on runs
+    // of spaces whose width changes across languages and fonts.
+    const lines=String(text).split('\n');
+    const pairs=lines.map(line=>line.match(/^(_{3,}\/.*?\/)[ \u00a0\t]{4,}(_{3,}\/.*?\/)\s*$/u));
+    if(pairs.length&&pairs.every(Boolean)){
+      const border={style:BorderStyle.SINGLE,size:4,color:'D9D9D9'};
+      return [new Table({width:{size:100,type:WidthType.PERCENTAGE},borders:{top:border,bottom:border,left:border,right:border,insideHorizontal:border,insideVertical:border},rows:pairs.map(pair=>new TableRow({cantSplit:true,children:[cell(pair[1],50),cell(pair[2],50)]}))})];
+    }
+    return paragraphs(text);
+  }
+  // Parse the whole simple grid. Any unconsumed text or merged-cell marker falls
+  // back to literal paragraphs; exporting a table must never discard prose.
+  const lines=String(text).split('\n'), opening=lines[0]?.match(/^\[Таблица (\d+)\]$/);
+  if(!opening || lines.at(-1)!==`[/Таблица ${opening[1]}]`) return paragraphs(text);
+  const rows=[];let row=null, current=null;
+  for(const line of lines.slice(1,-1)) {
+    if(/^\[Строка \d+\]$/.test(line)) {if(row)return paragraphs(text);row=[];current=null;}
+    else if(/^\[Столбец \d+\]$/.test(line)) {if(!row)return paragraphs(text);current=[];row.push(current);}
+    else if(line==='[/Строка]') {if(!row||!row.length)return paragraphs(text);rows.push(row.map(cell=>cell.join('\n')));row=null;current=null;}
+    else {if(!current || /^\[(?:\/?Таблица|\/?Строка|Столбец)(?: |\])/.test(line))return paragraphs(text);current.push(line);}
+  }
+  if(row || !rows.length || rows.some(row=>row.length!==rows[0].length)) return paragraphs(text);
+  const border={style:BorderStyle.SINGLE,size:4,color:'D9D9D9'};
+  return [new Table({width:{size:100,type:WidthType.PERCENTAGE},borders:{top:border,bottom:border,left:border,right:border,insideHorizontal:border,insideVertical:border},rows:rows.map((row,i)=>new TableRow({tableHeader:i===0,children:row.map(value=>cell(value,100/row.length,i===0))}))})];
+}
+
+function contractMarkdown(job,sections){
+  return ['# Рабочая редакция договора','','Черновик перевода для проверки и согласования сторонами. Преимущество языковой версии определяется самим договором, не порядком текстов.', ...contractReviewNotice(job), '', ...sections.flatMap(s=>['Оригинал',s.source,...s.translations.flatMap(t=>[t.language.toUpperCase(),t.text]),''])].join('\n\n');
+}
+
+export async function exportJob(job, format = 'docx', layout = 'review') {
+  if (!job?.id || !Array.isArray(job.results)) throw new Error('Не найден результат для выгрузки.');
+  validateTranslationReview(job);
+  if(!['review','contract'].includes(layout)) throw new Error('Неизвестный вид выгрузки.');
+  const sections=layout==='contract'?contractSections(job):null;
+  const filename = `${layout==='contract'?'contract-text':'contract-report'}-${String(job.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 60)}.${format}`;
+  if (format === 'json') {
+    const { request, ...safeJob } = job;
+    const safeRequest = request ? { ...request, settings: { provider: request.settings?.provider, model: request.settings?.model, baseUrl: request.settings?.baseUrl } } : undefined;
+    return { buffer: Buffer.from(JSON.stringify({ ...safeJob, request: safeRequest, processingProvenance: processingProvenance(job), exportWarnings: warningList(job), exportedAt: new Date().toISOString() }, null, 2)), contentType: 'application/json; charset=utf-8', filename };
+  }
+  if (format === 'md') return { buffer: Buffer.from(sections?contractMarkdown(job,sections):markdown(job)), contentType: 'text/markdown; charset=utf-8', filename };
+  if (format !== 'docx') throw new Error('Поддерживаются DOCX, JSON и Markdown.');
+  const children = [p('Договор · рабочий черновик', { heading: HeadingLevel.TITLE }), ...metadata(job).map(([name, value]) => p(`${name}: ${value}`)), p('Перед использованием', { heading: HeadingLevel.HEADING_1 }), ...warningList(job).map(warning => p(warning, { spacing: { after: 100 } }))];
+  for (const result of job.results) {
+    children.push(p(`Пункт ${result.number}`, { heading: HeadingLevel.HEADING_1 }));
+    const translations = reviewedTranslations(job,result);
+    if (translations.length) {
+      const count = translations.length + 1;
+      const width = 100 / count;
+      children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [
+        new TableRow({ tableHeader: true, children: [cell('Оригинал', width, true), ...translations.map(translation => cell(translation.language.toUpperCase()+(translation.operatorEdited?' — операторская редакция':''), width, true))] }),
+        new TableRow({ children: [cell(result.source, width), ...translations.map(translation => cell(translation.text, width))] })
+      ] }));
+    } else {
+      children.push(p('Оригинал', { heading: HeadingLevel.HEADING_2 }), ...paragraphs(result.source), p('Предложенный результат', { heading: HeadingLevel.HEADING_2 }), ...paragraphs(result.output));
+    }
+    for (const warning of result.warnings || []) children.push(p(`Требует внимания: ${warning}`, { run: { color: '9B4A09' } }));
+    for (const citation of result.citations || []) children.push(...paragraphs(`Источник: ${citationText(citation)}`));
+  }
+  if(sections) {
+    children.splice(0,children.length,p('Рабочая редакция договора',{heading:HeadingLevel.TITLE}),p('Черновик перевода для проверки и согласования сторонами. Порядок языков не устанавливает преимущество одной из версий.',{spacing:{after:240}}),...contractReviewNotice(job).map(text=>p(text)));
+    for(const section of sections){
+      children.push(p('Исходная редакция',{run:{bold:true},keepNext:true}),...contractContent(section.source,section.kind));
+      for(const translation of section.translations)children.push(p(translation.language==='en'?'English':translation.language==='zh'?'中文':translation.language.toUpperCase(),{run:{bold:true},keepNext:true}),...contractContent(translation.text,section.kind));
+      children.push(p('',{spacing:{after:120}}));
+    }
+  }
+  const document = new Document({
+    creator: 'Contract Workbench', title: 'Договор — рабочий черновик', description: job.translationReview?'Оригинал и операторская редакция перевода; не юридическая сертификация':'Оригинал и черновик модели для проверки человеком',
+    styles: { default: { document: { run: { font: {ascii:'Times New Roman',hAnsi:'Times New Roman',eastAsia:'Songti SC',cs:'Times New Roman'}, size: 22, color:'000000' }, paragraph: { spacing: { after: 140 } } } }, paragraphStyles: [
+      {id:'Title',name:'Title',basedOn:'Normal',next:'Normal',run:{color:'000000',size:28,bold:true},paragraph:{keepNext:true,spacing:{after:220}}},
+      {id:'Heading1',name:'Heading 1',basedOn:'Normal',next:'Normal',run:{color:'000000',size:26,bold:true}},
+      {id:'Heading2',name:'Heading 2',basedOn:'Normal',next:'Normal',run:{color:'000000',size:23,bold:true}}
+    ] },
+    sections: [{ properties: { page: { size:{width:11906,height:16838}, margin: { top: 1000, right: 900, bottom: 1000, left: 900 } } }, children, footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun('Рабочий черновик · '), new TextRun({ children: [PageNumber.CURRENT] })] })] }) } }]
+  });
+  return { buffer: await Packer.toBuffer(document), contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', filename };
+}

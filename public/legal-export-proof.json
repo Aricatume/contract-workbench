@@ -1,0 +1,255 @@
+{
+  "protocol": "legal-public-export/1",
+  "snapshotAsOf": "2026-11-28",
+  "newReviewPerformed": false,
+  "sourceCorpusVersion": "ru-import-vault-2026-11-28-r1",
+  "activeSourceFilesModified": false,
+  "files": [
+    {
+      "file": "_meta/vault.json",
+      "sourceSha256": "60c4617219bf1970b41bff0c57b1a96c7f470e6b2041915d4da67ac69c62a15c",
+      "publicSha256": "60c4617219bf1970b41bff0c57b1a96c7f470e6b2041915d4da67ac69c62a15c",
+      "transform": "none"
+    },
+    {
+      "file": "_meta/sources.json",
+      "sourceSha256": "f31bd0840ca960927bc4b2649cfe34ab5b52fa2974710da8eabfcc866efd15d1",
+      "publicSha256": "f31bd0840ca960927bc4b2649cfe34ab5b52fa2974710da8eabfcc866efd15d1",
+      "transform": "none"
+    },
+    {
+      "file": "10 Нормы/ru-181i-4.3-import-threshold.md",
+      "sourceSha256": "fab4eb71c06b1218b511b9b1dbecbc9516a22591655aa283f6902b4f853d95f8",
+      "publicSha256": "fab4eb71c06b1218b511b9b1dbecbc9516a22591655aa283f6902b4f853d95f8",
+      "transform": "none"
+    },
+    {
+      "file": "10 Нормы/ru-181i-5.1-registration.md",
+      "sourceSha256": "cf879cb2903ef64ee73f0d35cf9cdf453c3366c6ff84006551ee5e170607b45d",
+      "publicSha256": "cf879cb2903ef64ee73f0d35cf9cdf453c3366c6ff84006551ee5e170607b45d",
+      "transform": "none"
+    },
+    {
+      "file": "10 Нормы/ru-181i-5.6-import-documents.md",
+      "sourceSha256": "4e58abd51e1b803452a7c07ceb2103cc43ad1b4467934fbbd83bb04993edcd46",
+      "publicSha256": "4e58abd51e1b803452a7c07ceb2103cc43ad1b4467934fbbd83bb04993edcd46",
+      "transform": "none"
+    },
+    {
+      "file": "10 Нормы/ru-181i-app1-11100.md",
+      "sourceSha256": "a5f46111651c952a0f4f4f89c038387cd386fcaf7fbd66ec029b86918b09744b",
+      "publicSha256": "a5f46111651c952a0f4f4f89c038387cd386fcaf7fbd66ec029b86918b09744b",
+      "transform": "none"
+    },
+    {
+      "file": "10 Нормы/ru-181i-app1-11200.md",
+      "sourceSha256": "44bc844318a1730f8717053afef5f9391929754805db8d6f1e2b6f01988881ea",
+      "publicSha256": "44bc844318a1730f8717053afef5f9391929754805db8d6f1e2b6f01988881ea",
+      "transform": "none"
+    },
+    {
+      "file": "30 Покрытие/ru-import-compliance.md",
+      "sourceSha256": "135aac4515e4254856cb96c1b0620baca8630c30b83265d20f4964b4253e52e1",
+      "publicSha256": "135aac4515e4254856cb96c1b0620baca8630c30b83265d20f4964b4253e52e1",
+      "transform": "none"
+    },
+    {
+      "file": "30 Покрытие/ru-import-codes.md",
+      "sourceSha256": "c0e6ba2b2d927d3cb43695dd78668bf1db869d4e33085dbeec542aa13ddf6836",
+      "publicSha256": "c0e6ba2b2d927d3cb43695dd78668bf1db869d4e33085dbeec542aa13ddf6836",
+      "transform": "none"
+    },
+    {
+      "file": "20 Правила/ru-import-threshold.md",
+      "sourceSha256": "79c0ebdcc8f0eb03173b26e0467b043a921745e6818056e1c5e4682089dcd69e",
+      "publicSha256": "79c0ebdcc8f0eb03173b26e0467b043a921745e6818056e1c5e4682089dcd69e",
+      "transform": "none"
+    },
+    {
+      "file": "20 Правила/ru-import-registration.md",
+      "sourceSha256": "08650088b3e9b648caeae6b1e36b6704fdffeae5da572abd4aff1014e1f2ab75",
+      "publicSha256": "08650088b3e9b648caeae6b1e36b6704fdffeae5da572abd4aff1014e1f2ab75",
+      "transform": "none"
+    },
+    {
+      "file": "20 Правила/ru-import-bank-documents.md",
+      "sourceSha256": "625ca13dc00180d94e8d31fb72938e2eed3a668d3011322a75f7f96f01189120",
+      "publicSha256": "625ca13dc00180d94e8d31fb72938e2eed3a668d3011322a75f7f96f01189120",
+      "transform": "none"
+    },
+    {
+      "file": "20 Правила/ru-import-vo-11100.md",
+      "sourceSha256": "e32baa3e7a1e0a0d8438a4db341b458c53c56b2fcf97ddb9aee27614eee02fe8",
+      "publicSha256": "e32baa3e7a1e0a0d8438a4db341b458c53c56b2fcf97ddb9aee27614eee02fe8",
+      "transform": "none"
+    },
+    {
+      "file": "20 Правила/ru-import-vo-11200.md",
+      "sourceSha256": "ed70ee21549e30d36729c84bbca43c1d03170d0ff07c92bf12a627955a166a7b",
+      "publicSha256": "ed70ee21549e30d36729c84bbca43c1d03170d0ff07c92bf12a627955a166a7b",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/PDF/181i-original-2017.pdf",
+      "sourceSha256": "7904794d95f33b1f4295d0b951f28b44c988d05925c37fbd72683d8d518e16a8",
+      "publicSha256": "7904794d95f33b1f4295d0b951f28b44c988d05925c37fbd72683d8d518e16a8",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/PDF/4855u-bulletin-2018.pdf",
+      "sourceSha256": "16cad74e681ce545aa09b40188441517cdc372b8a0e31dfc96a69cc0c6d1c23c",
+      "publicSha256": "16cad74e681ce545aa09b40188441517cdc372b8a0e31dfc96a69cc0c6d1c23c",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/PDF/6062u-bulletin-2022.pdf",
+      "sourceSha256": "c612cfff9b82579ffaa91aa43dc9fd845e7ebca736adbefa3a75d3213e3a1630",
+      "publicSha256": "c612cfff9b82579ffaa91aa43dc9fd845e7ebca736adbefa3a75d3213e3a1630",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/PDF/6663u-2024.pdf",
+      "sourceSha256": "d48f33f1d45f9f90d85683ea27141ab04076346c5bc6df1b88a78359f910192a",
+      "publicSha256": "d48f33f1d45f9f90d85683ea27141ab04076346c5bc6df1b88a78359f910192a",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/PDF/6819u-bulletin-2024.pdf",
+      "sourceSha256": "67e62fc55253268b3c3bd768dae3f1643862759c88153c1458a9d99fa149b509",
+      "publicSha256": "67e62fc55253268b3c3bd768dae3f1643862759c88153c1458a9d99fa149b509",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/PDF/7255u-bulletin-2025.pdf",
+      "sourceSha256": "e00f996bc081cdde9fee33b4433c31f22800623ce1881e86ac6e6fc24d2fcb09",
+      "publicSha256": "e00f996bc081cdde9fee33b4433c31f22800623ce1881e86ac6e6fc24d2fcb09",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/PDF/7333u-bulletin-2026.pdf",
+      "sourceSha256": "6ac1ec69824c362986ea35bb4b585b0c1ca97ab23b6781c9fd1a6c5b6359a9f6",
+      "publicSha256": "6ac1ec69824c362986ea35bb4b585b0c1ca97ab23b6781c9fd1a6c5b6359a9f6",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/PDF/7489u-2026-future.pdf",
+      "sourceSha256": "450fc678fef29420c10f8b4fc6550a4239000b656c6c52f7a36455690b47f5af",
+      "publicSha256": "450fc678fef29420c10f8b4fc6550a4239000b656c6c52f7a36455690b47f5af",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/PDF/6663u-bulletin-2024.pdf",
+      "sourceSha256": "2ac6cc4b25d6268f0fc530d93d0f391e1d8dc407cfb4b7a891f595d43a664ed9",
+      "publicSha256": "2ac6cc4b25d6268f0fc530d93d0f391e1d8dc407cfb4b7a891f595d43a664ed9",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/PDF/4629u-2017.pdf",
+      "sourceSha256": "1bfb0bf1b3849cd57af57a4d3c2b2b8bb00bf1d594e7600e7134b7279e2e3dd6",
+      "publicSha256": "1bfb0bf1b3849cd57af57a4d3c2b2b8bb00bf1d594e7600e7134b7279e2e3dd6",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/PDF/137i-bulletin-2011.pdf",
+      "sourceSha256": "304a3f09bea32f7b621215fb1cfb41e6ccc0064b7c0f1ce28eff7040736a6b06",
+      "publicSha256": "304a3f09bea32f7b621215fb1cfb41e6ccc0064b7c0f1ce28eff7040736a6b06",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/PDF/181i-signed-2017.pdf",
+      "sourceSha256": "baa389e8f2485b506c85d4c22405e3ed845a040e6be2917de011dda2893bf9f9",
+      "publicSha256": "baa389e8f2485b506c85d4c22405e3ed845a040e6be2917de011dda2893bf9f9",
+      "transform": "none"
+    },
+    {
+      "file": "40 Источники/Проверка редакций.md",
+      "sourceSha256": "72ac078571b310e9b061d11249a104987830630761eacac202f48f31c6b761c4",
+      "publicSha256": "72ac078571b310e9b061d11249a104987830630761eacac202f48f31c6b761c4",
+      "transform": "none"
+    },
+    {
+      "file": "_meta/reviews.json",
+      "sourceSha256": "22b1296714074b6328b4ee6bc2b7d436f3f26d7d6c528e589d210bdc33369ba8",
+      "publicSha256": "292c0e81eaa0805d9bad31f8a7d87d0892051e02aaef2bdb044b5fb83842df2d",
+      "transform": "absolute evidence prefix replaced with included relative journal; no review refresh"
+    }
+  ],
+  "transformations": [
+    {
+      "card": "10 Нормы/ru-181i-4.3-import-threshold.md",
+      "field": "evidence",
+      "originalValueSha256": "774ce52af4d48030fb1f1b9bf0a33a5e790e23188102e26dc71aa62d1396c85a",
+      "to": "40 Источники/Проверка редакций.md"
+    },
+    {
+      "card": "10 Нормы/ru-181i-5.1-registration.md",
+      "field": "evidence",
+      "originalValueSha256": "774ce52af4d48030fb1f1b9bf0a33a5e790e23188102e26dc71aa62d1396c85a",
+      "to": "40 Источники/Проверка редакций.md"
+    },
+    {
+      "card": "10 Нормы/ru-181i-5.6-import-documents.md",
+      "field": "evidence",
+      "originalValueSha256": "774ce52af4d48030fb1f1b9bf0a33a5e790e23188102e26dc71aa62d1396c85a",
+      "to": "40 Источники/Проверка редакций.md"
+    },
+    {
+      "card": "10 Нормы/ru-181i-app1-11100.md",
+      "field": "evidence",
+      "originalValueSha256": "774ce52af4d48030fb1f1b9bf0a33a5e790e23188102e26dc71aa62d1396c85a",
+      "to": "40 Источники/Проверка редакций.md"
+    },
+    {
+      "card": "10 Нормы/ru-181i-app1-11200.md",
+      "field": "evidence",
+      "originalValueSha256": "774ce52af4d48030fb1f1b9bf0a33a5e790e23188102e26dc71aa62d1396c85a",
+      "to": "40 Источники/Проверка редакций.md"
+    },
+    {
+      "card": "30 Покрытие/ru-import-compliance.md",
+      "field": "evidence",
+      "originalValueSha256": "774ce52af4d48030fb1f1b9bf0a33a5e790e23188102e26dc71aa62d1396c85a",
+      "to": "40 Источники/Проверка редакций.md"
+    },
+    {
+      "card": "30 Покрытие/ru-import-codes.md",
+      "field": "evidence",
+      "originalValueSha256": "774ce52af4d48030fb1f1b9bf0a33a5e790e23188102e26dc71aa62d1396c85a",
+      "to": "40 Источники/Проверка редакций.md"
+    },
+    {
+      "card": "20 Правила/ru-import-threshold.md",
+      "field": "evidence",
+      "originalValueSha256": "774ce52af4d48030fb1f1b9bf0a33a5e790e23188102e26dc71aa62d1396c85a",
+      "to": "40 Источники/Проверка редакций.md"
+    },
+    {
+      "card": "20 Правила/ru-import-registration.md",
+      "field": "evidence",
+      "originalValueSha256": "774ce52af4d48030fb1f1b9bf0a33a5e790e23188102e26dc71aa62d1396c85a",
+      "to": "40 Источники/Проверка редакций.md"
+    },
+    {
+      "card": "20 Правила/ru-import-bank-documents.md",
+      "field": "evidence",
+      "originalValueSha256": "774ce52af4d48030fb1f1b9bf0a33a5e790e23188102e26dc71aa62d1396c85a",
+      "to": "40 Источники/Проверка редакций.md"
+    },
+    {
+      "card": "20 Правила/ru-import-vo-11100.md",
+      "field": "evidence",
+      "originalValueSha256": "774ce52af4d48030fb1f1b9bf0a33a5e790e23188102e26dc71aa62d1396c85a",
+      "to": "40 Источники/Проверка редакций.md"
+    },
+    {
+      "card": "20 Правила/ru-import-vo-11200.md",
+      "field": "evidence",
+      "originalValueSha256": "774ce52af4d48030fb1f1b9bf0a33a5e790e23188102e26dc71aa62d1396c85a",
+      "to": "40 Источники/Проверка редакций.md"
+    }
+  ],
+  "limits": [
+    "This is the existing limited reviewed slice, not the draft consolidation or complete current law.",
+    "PDF presence does not add coverage; only registered reviewed cards are executable."
+  ]
+}

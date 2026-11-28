@@ -1,0 +1,79 @@
+{
+  "protocol": "contract-legal-reviews/1",
+  "indexSha256": "549078eea3dd2c1f239672b871fbda80f3ccc6ed912c6c303d82d4aa6ceffa7a",
+  "sourcesSha256": "b4f626706024da528483ab530510af33441af9993f0868fb5ca4e1d9541b2297",
+  "cards": {
+    "10 Нормы/ru-181i-4.3-import-threshold.md": {
+      "sha256": "0cdd03ca5783a07060dbbd653fbf23c30447753e19aa2659e4b3d81d9e98b2a5",
+      "reviewedBy": "Codex: сверка официальных первоисточников; не экспертиза юриста",
+      "reviewedAt": "2026-11-28",
+      "evidence": "40 Источники/Проверка редакций.md"
+    },
+    "10 Нормы/ru-181i-5.1-registration.md": {
+      "sha256": "ee28ed5f63517658217e97da8433df3cacc08ccea25508e23274daf37d3d0d8a",
+      "reviewedBy": "Codex: сверка официальных первоисточников; не экспертиза юриста",
+      "reviewedAt": "2026-11-28",
+      "evidence": "40 Источники/Проверка редакций.md"
+    },
+    "10 Нормы/ru-181i-5.6-import-documents.md": {
+      "sha256": "82d8c4ba5f38e9af084ec56c797a94fde0dcf7314d733cc6ed18ef42cddd5cf6",
+      "reviewedBy": "Codex: сверка официальных первоисточников; не экспертиза юриста",
+      "reviewedAt": "2026-11-28",
+      "evidence": "40 Источники/Проверка редакций.md"
+    },
+    "10 Нормы/ru-181i-app1-11100.md": {
+      "sha256": "deaa4fddf47d6016ea92b904b9ff156c4bffc9be7812c34439e3bf626ed048f7",
+      "reviewedBy": "Codex: сверка официальных первоисточников; не экспертиза юриста",
+      "reviewedAt": "2026-11-28",
+      "evidence": "40 Источники/Проверка редакций.md"
+    },
+    "10 Нормы/ru-181i-app1-11200.md": {
+      "sha256": "f92107fa412217e176362aaab32d4d047ed806a9b7ba4bbe3f4d8ba1d4f2ef39",
+      "reviewedBy": "Codex: сверка официальных первоисточников; не экспертиза юриста",
+      "reviewedAt": "2026-11-28",
+      "evidence": "40 Источники/Проверка редакций.md"
+    },
+    "30 Покрытие/ru-import-compliance.md": {
+      "sha256": "20cdd49809529458614840f299d8587e7c3bac42ddcae338c09462fb543e6e22",
+      "reviewedBy": "Codex: сверка официальных первоисточников; не экспертиза юриста",
+      "reviewedAt": "2026-11-28",
+      "evidence": "40 Источники/Проверка редакций.md"
+    },
+    "30 Покрытие/ru-import-codes.md": {
+      "sha256": "59e85c9b5b66057d820696066cebf709abf9f664be356cec114ed5441ecba258",
+      "reviewedBy": "Codex: сверка официальных первоисточников; не экспертиза юриста",
+      "reviewedAt": "2026-11-28",
+      "evidence": "40 Источники/Проверка редакций.md"
+    },
+    "20 Правила/ru-import-threshold.md": {
+      "sha256": "48936e05666c4a85da0a4a2286046e43044fa90a8d7fc33c1919162b3601afcb",
+      "reviewedBy": "Codex: сверка официальных первоисточников; не экспертиза юриста",
+      "reviewedAt": "2026-11-28",
+      "evidence": "40 Источники/Проверка редакций.md"
+    },
+    "20 Правила/ru-import-registration.md": {
+      "sha256": "f6687b3bf165e84f210c7ebc2d6356e4a274d2c7508bd95c68c14fd93cb16e93",
+      "reviewedBy": "Codex: сверка официальных первоисточников; не экспертиза юриста",
+      "reviewedAt": "2026-11-28",
+      "evidence": "40 Источники/Проверка редакций.md"
+    },
+    "20 Правила/ru-import-bank-documents.md": {
+      "sha256": "08cf4d2baa581af7a56a5e9183ee6bd81b09c1db50e31814038f0a1dd15c19b8",
+      "reviewedBy": "Codex: сверка официальных первоисточников; не экспертиза юриста",
+      "reviewedAt": "2026-11-28",
+      "evidence": "40 Источники/Проверка редакций.md"
+    },
+    "20 Правила/ru-import-vo-11100.md": {
+      "sha256": "34412533be6f270fa158b8ef7237caa69b738067f48c823863b31b7b471f1be3",
+      "reviewedBy": "Codex: сверка официальных первоисточников; не экспертиза юриста",
+      "reviewedAt": "2026-11-28",
+      "evidence": "40 Источники/Проверка редакций.md"
+    },
+    "20 Правила/ru-import-vo-11200.md": {
+      "sha256": "0cf25a6090edba7ce0cbc57936ae00d2517d2a6907736df205af2372d25e3e1e",
+      "reviewedBy": "Codex: сверка официальных первоисточников; не экспертиза юриста",
+      "reviewedAt": "2026-11-28",
+      "evidence": "40 Источники/Проверка редакций.md"
+    }
+  }
+}
