@@ -52,6 +52,18 @@
     {
       "path": "core/packet-export.js",
       "sha256": "b6b6c67acfce5294d370c18ff80122f28392d1061e8f20870519770bd5cf581c"
+    },
+    {
+      "path": "core/contract-review.js",
+      "sha256": "6b329c76028740a6c059abc4ae747924f5bebe329ad39a24421cb601a0368dc8",
+      "upstreamSha256": "6b329c76028740a6c059abc4ae747924f5bebe329ad39a24421cb601a0368dc8",
+      "portChanges": [],
+      "scope": "Isolated whole-contract review candidate. Not connected to app/task engine; no live semantic acceptance."
+    },
+    {
+      "path": "core/contract-review-plan.js",
+      "sha256": "813b4c616d1a4be2ac55d0447857783811e39fad53c81a9e9319c3c4793b992e",
+      "scope": "New isolated deterministic planner; no inference executor or runtime/UI integration."
     }
   ]
 }
