@@ -19,11 +19,12 @@ class Node {
   close(){this.open=false;this.dispatch('close');}
   get childElementCount(){return this.children.length;}
 }
-function harness({execute,transport,persistError=false,save,models,copyText}={}){
+function harness({execute,transport,persistError=false,save,models,copyText,renderStatus=false}={}){
   const nodes=new Map(),saved=[],calls=[],modelCalls=[],toasts=[],clipboardWrites=[],preferences=new Map();const document={querySelector(selector){if(!nodes.has(selector))nodes.set(selector,new Node());return nodes.get(selector);},querySelectorAll(){return [];},createElement(){return new Node();},createTextNode(text){const node=new Node();node.textContent=text;return node;}};
   const context=vm.createContext({document,crypto:webcrypto,structuredClone,AbortController,URL,console,setTimeout,clearTimeout,window:{addEventListener(){}},Option:function(text,value){return Object.assign(new Node(),{textContent:text,value});},location:{origin:'https://example.test'},navigator:{clipboard:{writeText:async text=>{clipboardWrites.push(text);if(copyText)await copyText(text);}}},localStorage:{setItem:(key,value)=>preferences.set(key,value),getItem:key=>preferences.get(key)||null},parseProject,exportProject,commitProjectReplacement,MAX_PROJECT_BYTES,saveWorkspace:async snapshot=>{saved.push(structuredClone(snapshot));if(save)await save(snapshot);if(persistError)throw Error('controlled quota failure');},loadWorkspace:async()=>({documents:[],jobs:[]}),clearWorkspace:async()=>{},runJob:execute||(async()=>{throw Error('unexpected engine call');}),complete:async(...args)=>{calls.push(args);return transport?transport(...args):'controlled';},applyTranslationReview:(job,payload)=>({version:1,overrides:payload.overrides}),captureToast:text=>toasts.push(text),reviewedTranslations:(job,row)=>row.translations||[],loadLegalContext:async()=>({ready:true}),legalSnapshotInfo:()=>({}),listModels:async settings=>{modelCalls.push(structuredClone(settings));return models?models(settings):[];},validateSettings:validateConnectionSettings});
   let code=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'').replace(/^initialize\(\)\.catch.*$/m,'');
-  code+='\nconst actualRenderConnection=renderConnection;\nrenderDocuments=renderConfiguration=renderSummary=renderTasks=renderQueue=renderResults=renderHistory=renderConnection=setBusyControls=()=>{};toast=captureToast;\nglobalThis.api={state,draftFor,multiDraft,setPrimary,buildTaskRequest,prepareRun,executeRun,recoverInterruptedJob,translationComplete,safeData,resultDraft,saveTranslation,renderRoleFields,setPartyRole,persist,savePackets,previewProjectFile,cancelProjectImport,confirmProjectImport,openPacket,replacementBlocked,restoreJob,requestError,rememberConnection,restoreConnection,openSettings,saveSettings,events,settingsDraftProviderChanged,settingsDraftEndpointChanged,connectFromMain,actualRenderConnection,renderOllamaHelp,fetchModels,copyOllamaSetup,setPacketController:controller=>{packetController=controller;}};';
+  code+='\nconst actualRenderConnection=renderConnection,actualRenderResults=renderResults,actualSetBusyControls=setBusyControls;\nrenderDocuments=renderConfiguration=renderSummary=renderTasks=renderQueue=renderResults=renderHistory=renderConnection=setBusyControls=()=>{};toast=captureToast;\nglobalThis.api={state,draftFor,multiDraft,setPrimary,buildTaskRequest,prepareRun,executeRun,recoverInterruptedJob,translationComplete,safeData,resultDraft,saveTranslation,renderRoleFields,setPartyRole,persist,savePackets,previewProjectFile,cancelProjectImport,confirmProjectImport,openPacket,replacementBlocked,restoreJob,requestError,rememberConnection,restoreConnection,openSettings,saveSettings,events,settingsDraftProviderChanged,settingsDraftEndpointChanged,connectFromMain,actualRenderConnection,renderOllamaHelp,fetchModels,copyOllamaSetup,actualRenderResults,setPacketController:controller=>{packetController=controller;}};';
+  if(renderStatus)code+='\nrenderResults=actualRenderResults;setBusyControls=actualSetBusyControls;';
   vm.runInContext(code,context);return {...context.api,nodes,saved,calls,modelCalls,toasts,clipboardWrites,preferences};
 }
 const doc=id=>({id,name:id+'.txt',clauses:[{id:id+'-1',number:'1',text:'1. Source '+id}],text:'1. Source '+id});
@@ -251,4 +252,47 @@ test('existing Ollama GUI help copies exact macOS command and Windows plain orig
 
 test('clipboard refusal keeps the exact setup text visible for manual copying',async()=>{
   const h=harness({copyText:()=>{throw Error('controlled clipboard denial');}});h.openSettings();await h.copyOllamaSetup('mac');assert.match(h.nodes.get('#ollama-copy-status').textContent,/не разрешил копирование/);assert.ok(h.nodes.get('#ollama-copy-status').textContent.endsWith('launchctl setenv OLLAMA_ORIGINS "https://example.test"'));assert.equal(h.nodes.get('#ollama-command').textContent,'launchctl setenv OLLAMA_ORIGINS "https://example.test"');
+});
+
+const nodeText=node=>[node?.textContent||'',...(node?.children||[]).map(nodeText)].join(' ');
+const asideText=h=>nodeText(h.nodes.get('#assistant-copy'));
+const savedJob=(id,task='risks',status='completed',results=[{id:id+'-r',number:'1',source:'1. Source A',output:'Controlled draft'}])=>({id,task,status,request:request(task,['A']),documents:[doc('A')],results,warnings:[],progress:{done:results.length,total:1,message:status==='completed'?'Обработка завершена':'Обработка завершилась с ошибкой'}});
+
+test('aside follows empty workspace, selected source and a new source without inheriting an old result',()=>{
+  const h=harness({renderStatus:true});h.actualRenderResults();assert.match(asideText(h),/Добавьте договор/);assert.equal(h.nodes.get('#assistant-copy').children.at(-1).href,'#dropzone');
+  h.state.documents=[doc('A'),doc('B')];h.setPrimary('A');assert.match(asideText(h),/Основной договор · A.txt/);assert.match(asideText(h),/отмеченные задачи/);assert.doesNotMatch(asideText(h),/Добавьте договор/);
+  const job=savedJob('old');h.state.jobs=[job];h.state.viewJobId=job.id;h.actualRenderResults();assert.match(asideText(h),/скачайте отчёт/);
+  h.setPrimary('B');assert.match(asideText(h),/Основной договор · B.txt/);assert.doesNotMatch(asideText(h),/скачайте отчёт|A.txt/);
+  h.state.selectedTasks.clear();h.setPrimary('B');assert.match(asideText(h),/Отметьте задачи/);assert.equal(h.calls.length,0);
+});
+
+test('reopening a completed five-job history replaces the initial aside even after source removal',()=>{
+  const h=harness({renderStatus:true});h.state.documents=[doc('A')];h.state.jobs=['translate','risks','suggest','edit','codes'].map((task,index)=>({...savedJob('history-'+index,task),group:{id:'saved-group',position:index+1,total:5,inputPolicy:'original-documents'}}));
+  h.restoreJob('history-4');assert.match(asideText(h),/Коды и документы · A.txt/);assert.match(asideText(h),/Сверьте результат с исходником/);assert.match(asideText(h),/скачайте отчёт/);assert.doesNotMatch(asideText(h),/Сначала добавьте|Добавьте договор|проверка пройдена/);
+  h.state.documents=[];h.restoreJob('history-4');assert.match(asideText(h),/A.txt/);assert.match(asideText(h),/скачайте отчёт/);assert.equal(h.nodes.get('#assistant-copy').children.at(-1).href,'#results-section');assert.equal(h.calls.length,0);assert.equal(h.modelCalls.length,0);
+});
+
+test('actual run progress and existing cancel action update the aside, then retain partial retry guidance',async()=>{
+  let release,reached;const pending=new Promise(resolve=>{release=resolve;}),progressed=new Promise(resolve=>{reached=resolve;});let executed=0;
+  const h=harness({renderStatus:true,execute:async({onProgress,signal})=>{executed++;onProgress({done:1,total:2,message:'Пункт 1 готов',result:{id:'partial-row',number:'1',source:'1. Source A',output:'Controlled partial'}});reached();await pending;if(signal.aborted)throw Error('Controlled cancellation');return {results:[]};}});
+  h.events();h.state.documents=[doc('A')];h.state.primaryId='A';const running=h.executeRun({requests:[request('risks',['A']),request('edit',['A'])],documents:[doc('A')]});await progressed;
+  assert.match(asideText(h),/Пункт 1 готов/);assert.match(asideText(h),/1 из 2/);assert.match(asideText(h),/Остановить запуск/);assert.equal(h.nodes.get('#assistant-copy').children.at(-1).href,'#queue-panel');
+  await h.nodes.get('#cancel-button').dispatch('click');assert.match(asideText(h),/Останавливаем запуск/);release();await running;
+  assert.equal(executed,1);assert.equal(h.state.jobs[0].status,'cancelled');assert.equal(h.state.jobs[1].status,'cancelled');assert.match(asideText(h),/Запуск остановлен/);assert.match(asideText(h),/Доступно результатов: 1/);assert.match(asideText(h),/повторного запуска явно выберите/);assert.equal(h.state.jobs[0].results.length,1);
+});
+
+test('successful run finishes with report guidance instead of an active or empty-workspace message',async()=>{
+  const h=harness({renderStatus:true,execute:async({onProgress})=>{const result={id:'result',number:'1',source:'1. Source A',output:'Controlled draft'};onProgress({done:1,total:1,result});return {results:[result],warnings:[]};}});h.state.documents=[doc('A')];h.state.primaryId='A';
+  await h.executeRun({requests:[request('risks',['A'])],documents:[doc('A')]});assert.equal(h.state.jobs[0].status,'completed');assert.match(asideText(h),/Сверьте результат/);assert.match(asideText(h),/скачайте отчёт/);assert.doesNotMatch(asideText(h),/Остановить запуск|Добавьте договор|рисков нет/);
+});
+
+test('failed runs without rows do not offer a nonexistent report or claim completion',async()=>{
+  const h=harness({renderStatus:true,execute:async()=>{throw Error('Controlled failure before result');}});h.state.documents=[doc('A')];h.state.primaryId='A';
+  await h.executeRun({requests:[request('risks',['A'])],documents:[doc('A')]});assert.equal(h.state.jobs[0].status,'failed');assert.match(asideText(h),/Обработка не завершена/);assert.match(asideText(h),/Готовых результатов для выгрузки нет/);assert.match(asideText(h),/нажмите «Поехали»/);assert.doesNotMatch(asideText(h),/скачайте отчёт/);
+});
+
+test('complete translation aside reflects the real save-before-download requirement',async()=>{
+  const h=harness({renderStatus:true}),source=doc('A'),job=savedJob('translated','translate','completed',[{id:'translation-row',number:'1',documentId:'A',clauseId:'A-1',source:source.clauses[0].text,translations:[{language:'en',text:'English'}]}]);h.state.documents=[source];h.state.jobs=[job];h.restoreJob(job.id);
+  assert.match(asideText(h),/Скачать договор · DOCX/);h.resultDraft(job).translations.set('pending',{resultId:'translation-row',language:'en',text:'Revised English'});h.actualRenderResults();assert.match(asideText(h),/Сохраните исправления перевода/);assert.equal(h.nodes.get('#export-contract').disabled,true);
+  await h.saveTranslation();assert.match(asideText(h),/Скачать договор · DOCX/);assert.equal(h.nodes.get('#export-contract').disabled,false);assert.doesNotMatch(asideText(h),/юридически готов|одобрено/);
 });
