@@ -1,0 +1,25 @@
+{
+  "description": "Read-only MCP/vault reader port from the existing local application; no private corpus or user data.",
+  "files": [
+    {
+      "upstream": "legal/vault.js",
+      "upstreamSha256": "ad248e962219f9e374da9f4343c0d0ea8492c951314d33a1f55a846e4f8341d1",
+      "path": "bridge/vault.mjs",
+      "sha256": "296b76c98a13e78b3f52671cf08f40e2c07b6c149b2edd31f598718d1e1257e7",
+      "changes": [
+        "relative imports for shared pure schemas/rules",
+        "reader default path points to bundled public snapshot; MCP wrapper requires explicit LEGAL_VAULT_PATH"
+      ]
+    },
+    {
+      "upstream": "legal/mcp-server.js",
+      "upstreamSha256": "9d4a1de76a007c291283d1c09a68424fb9ccc7ffcff43a441cfb10f31c9089e3",
+      "path": "bridge/mcp-server.mjs",
+      "sha256": "7744b938d553e4cf7fbb043dc823a79db0b6404e1d0a91e183ee3215d1d304d8",
+      "changes": [
+        "relative imports for shared pure schemas/rules",
+        "corpus wrapper requires explicit LEGAL_VAULT_PATH; no bundled fallback"
+      ]
+    }
+  ]
+}

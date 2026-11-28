@@ -52,6 +52,14 @@
     {
       "path": "core/packet-export.js",
       "sha256": "b6b6c67acfce5294d370c18ff80122f28392d1061e8f20870519770bd5cf581c"
+    },
+    {
+      "path": "core/workspace-validation.js",
+      "sha256": "dd3cb0202a51e40ba833ca2e4bcb7f61369327ddea70e46d422deb982211d0e6",
+      "previousBrowserSha256": "5125f051fe2838cf55b646561dcd4ce8cc777b9f2535b8e607f66f580d0739ce",
+      "portChanges": [
+        "Pure browser workspace validator retains existing source/review/packet guards and single-task groups. Optional legalSource now validates legal-task-only, bounded strict fields, loopback-only origin and paired valid verification timestamp/corpus version; rejects credential fields before project sanitization. Imported provenance is descriptive metadata, never connection authorization or semantic verification."
+      ]
     }
   ]
 }

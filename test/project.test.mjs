@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createProject,parseProject,exportProject,commitProjectReplacement,MAX_PROJECT_BYTES} from '../src/project.js';
 import {applyTranslationReview} from '../core/translation-review.js';
 import {createPacket,updatePacket} from '../core/document-packets.js';
+import {exportJob as exportReview} from '../core/export.js';
 
 function fixture(){
   const document={id:'source-A',name:'Учебный договор.txt',text:'1. Цена 10 000 RUB.\n\n2. Срок 30 дней.',clauses:[{id:'c1',number:'1',text:'1. Цена 10 000 RUB.'},{id:'c2',number:'2',text:'2. Срок 30 дней.'}],warnings:[]};
@@ -68,4 +69,25 @@ test('replacement changes visible state only after authorized durable save; reje
   assert.equal(visible,original);assert.equal(commits,0);assert.equal(saves,1);
   let release;const gate=new Promise(resolve=>{release=resolve;});const saving=commitProjectReplacement(candidate,{save:async()=>gate,commit:value=>{visible=value;commits++;}});
   await Promise.resolve();assert.equal(visible,original);release();await saving;assert.equal(commits,1);assert.equal(visible.documents[0].name,'Новый проект.txt');
+});
+
+function legalFixture(legalSource){
+  const workspace=fixture();workspace.jobs=[{id:'legal-A',task:'compliance',method:'deterministic',status:'completed',documents:structuredClone(workspace.documents),request:{task:'compliance',documentIds:workspace.documents.map(doc=>doc.id),jurisdiction:'RU',dealFacts:{}},results:[],...(legalSource===undefined?{}:{legalSource})}];return workspace;
+}
+test('legal provenance roundtrips without changing legacy jobs and survives standalone JSON report export',async()=>{
+  for(const legalSource of [undefined,{mode:'published'},{mode:'local',baseUrl:'http://127.0.0.1:4381'},{mode:'published',verifiedAt:'2026-11-28T12:00:00.000Z',corpusVersion:'published-r1'},{mode:'local',baseUrl:'http://localhost:4381',verifiedAt:'2026-11-28T12:00:00Z',corpusVersion:'local-r2'}]){
+    const workspace=legalFixture(legalSource);if(legalSource&&!legalSource.verifiedAt)workspace.jobs[0].status='failed';
+    const file=await exportProject(workspace),loaded=parseProject(await file.blob.text());assert.deepEqual(loaded.workspace.jobs,workspace.jobs);
+    const report=await exportReview(workspace.jobs[0],'json');assert.deepEqual(JSON.parse(report.buffer.toString()).legalSource,legalSource);
+  }
+});
+test('forged legal provenance rejects secrets, extra fields, remote URLs and invalid dates before credential stripping',()=>{
+  const full={mode:'local',baseUrl:'http://127.0.0.1:4381',verifiedAt:'2026-11-28T12:00:00.000Z',corpusVersion:'local-r1'};
+  const invalid=[null,[],{}, {...full,mode:'hermes'}, {...full,token:'a'.repeat(64)}, {...full,apiKey:'secret'}, {...full,authorization:'Bearer secret'}, {...full,pairingToken:'secret'}, {...full,extra:true}, {...full,baseUrl:'https://example.com'}, {...full,baseUrl:'http://192.168.1.4:4381'}, {...full,baseUrl:'http://user:pass@localhost:4381'}, {...full,baseUrl:'http://localhost:4381?token=secret'}, {...full,baseUrl:'http://localhost:4381/path'}, {...full,baseUrl:'http://localhost:4381#secret'}, {...full,baseUrl:'x'.repeat(301)}, {...full,baseUrl:4381}, {...full,verifiedAt:'2026-02-30T12:00:00.000Z'}, {...full,verifiedAt:'2026-11-28'}, {...full,verifiedAt:1}, {...full,corpusVersion:null}, {...full,corpusVersion:''}, {...full,corpusVersion:' '.repeat(3)}, {...full,corpusVersion:'x'.repeat(201)}, {mode:'local'}, {mode:'local',baseUrl:full.baseUrl,verifiedAt:full.verifiedAt}, {mode:'published',corpusVersion:'partial'}, {...full,mode:'published'}];
+  for(const legalSource of invalid){
+    const workspace=legalFixture(legalSource);assert.throws(()=>createProject(workspace),/источнике норм/);
+    assert.throws(()=>parseProject(JSON.stringify({protocol:'contract-workbench-project/1',version:1,...workspace})),/источнике норм/);
+    assert.throws(()=>parseProject(JSON.stringify({schemaVersion:2,revision:1,...workspace})),/источнике норм/);
+  }
+  const wrongTask=fixture();wrongTask.jobs[0].legalSource=full;assert.throws(()=>createProject(wrongTask),/источнике норм/);
 });

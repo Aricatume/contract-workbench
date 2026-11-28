@@ -19,3 +19,5 @@ footer{display:flex;gap:18px;flex-wrap:wrap;align-items:center;justify-content:s
 @media(max-width:550px){.project-card{padding:17px}.project-actions,.result-actions{flex-direction:column}.project-actions .button,.result-actions .button{width:100%}#project-import-dialog .dialog-actions{flex-direction:column-reverse}}
 
 #facts-panel-root{margin:18px 0}#facts-panel-root>.button{margin:0 8px 8px 0}.fact-proposal{border-top:1px solid var(--line);padding:15px 0}.fact-proposal .check-line{flex-wrap:wrap}.fact-proposal .check-line span{overflow-wrap:anywhere}.model-original{background:var(--canvas)}
+
+.legal-card .field{display:grid;gap:6px;margin-top:12px;min-width:0}.legal-card input,.legal-card select{width:100%;min-width:0}.legal-source-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}.legal-card .field-hint{overflow-wrap:anywhere}

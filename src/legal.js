@@ -1,10 +1,24 @@
 import { corpusSchema, evaluateCorpus, today } from './legal-runtime/corpus.js';
 import { sha256 } from './legal-runtime/integrity.js';
 import { SNAPSHOT_SHA256, SNAPSHOT_AS_OF, REVIEW_DUE } from './legal-runtime/snapshot-meta.js';
+import {fetchLocalLegalContext,validateLocalLegalSettings,DEFAULT_LEGAL_BRIDGE} from './local-legal.js';
 export { evaluateLegalRules, renderLegalReport } from '../core/legal-rules.js';
 
 const MAX_FILE_BYTES = 30_000_000;
 let verifiedSnapshot;
+// Pairing credentials intentionally live outside app state, jobs and project exports.
+let selectedSource={mode:'published',baseUrl:DEFAULT_LEGAL_BRIDGE},pairingToken='',sourceGeneration=0;
+const pendingLocalRequests=new Set();
+export function getLegalSource(){return {...selectedSource,configured:Boolean(pairingToken),generation:sourceGeneration};}
+export function selectLegalSource(mode){
+  if(!['published','local'].includes(mode))throw Error('Неизвестный источник норм.');
+  sourceGeneration++;for(const controller of pendingLocalRequests)controller.abort();pendingLocalRequests.clear();
+  pairingToken='';selectedSource={mode,baseUrl:DEFAULT_LEGAL_BRIDGE};return getLegalSource();
+}
+export function configureLocalLegalSource(settings){
+  const config=validateLocalLegalSettings(settings);selectLegalSource('local');
+  selectedSource={mode:'local',baseUrl:config.baseUrl};pairingToken=config.token;return getLegalSource();
+}
 function publicUrl(relative) {
   const base = import.meta.env?.BASE_URL || './';
   return new URL(relative, new URL(base, document.baseURI));
@@ -39,7 +53,7 @@ async function verifySnapshot() {
 export function legalSnapshotInfo() {
   return { snapshotAsOf: SNAPSHOT_AS_OF, reviewDue: REVIEW_DUE, normCount: 5, ruleCount: 5, scope: 'РФ · импорт товаров: отдельные требования 181-И и кандидаты 11100/11200. ТН ВЭД не покрыт.' };
 }
-export async function loadLegalContext(task, jurisdiction = 'RU', asOf = today()) {
+async function loadPublishedLegalContext(task, jurisdiction = 'RU', asOf = today()) {
   const unavailable = message => ({ protocol: 'contract-legal/1', corpusVersion: null, jurisdiction, task, asOf, ready: false, atomCount: 0, atoms: [], rules: [], coverage: [], warnings: [message] });
   if (jurisdiction !== 'RU' || !['compliance', 'codes'].includes(task)) return unavailable('Для этой юрисдикции или задачи нет опубликованного правового покрытия.');
   // A historical asOf cannot bypass expiration of the published review today.
@@ -53,4 +67,19 @@ export async function loadLegalContext(task, jurisdiction = 'RU', asOf = today()
   } catch (error) {
     return unavailable('Правовой снимок недоступен или не прошёл проверку целостности: ' + (error instanceof Error ? error.message : 'неизвестная ошибка'));
   }
+}
+export async function loadLegalContext(task,jurisdiction='RU',asOf=today(),{signal}={}){
+  const generation=sourceGeneration,source={...selectedSource};
+  let context;
+  if(source.mode==='local'){
+    if(!pairingToken)throw Error('Подключите локальную базу кнопкой «Подключить MCP». Опубликованный снимок не подставлялся.');
+    const controller=new AbortController();pendingLocalRequests.add(controller);
+    try{context=await fetchLocalLegalContext({baseUrl:source.baseUrl,token:pairingToken},{task,jurisdiction,asOf},{signal:signal?AbortSignal.any([signal,controller.signal]):controller.signal});}
+    finally{pendingLocalRequests.delete(controller);}
+  }else{
+    context=await loadPublishedLegalContext(task,jurisdiction,asOf);
+    context={...context,legalSource:{mode:'published',...(context.corpusVersion?{verifiedAt:new Date().toISOString(),corpusVersion:context.corpusVersion}:{})}};
+  }
+  if(generation!==sourceGeneration||signal?.aborted)throw new DOMException('Источник норм изменён; ответ не применён.','AbortError');
+  return context;
 }

@@ -1,4 +1,4 @@
-import {validateWorkspace} from '../core/workspace-validation.js';
+import {validateWorkspace,validateJobLegalSource} from '../core/workspace-validation.js';
 import {withoutCredentials} from './storage.js';
 
 export const PROJECT_PROTOCOL='contract-workbench-project/1';
@@ -8,6 +8,8 @@ const byteSize=text=>new TextEncoder().encode(text).byteLength;
 function serialized(value){let text;try{text=JSON.stringify(value);}catch{throw Error('Проект не удалось представить как JSON.');}if(typeof text!=='string'||byteSize(text)>MAX_PROJECT_BYTES)throw Error('Проект превышает 64 МБ. Скачайте отдельные результаты и удалите ненужные обработки.');return text;}
 function checkedWorkspace(input){
   if(!object(input)||!Array.isArray(input.documents)||!Array.isArray(input.jobs)||!Array.isArray(input.packets))throw Error('В проекте нужны массивы документов, обработок и пакетов.');
+  // Reject forged provenance before general credential stripping can hide extra keys.
+  input.jobs.forEach(validateJobLegalSource);
   // Clone first: neither validation nor recovery may alter the current application state.
   const clean=withoutCredentials(JSON.parse(serialized({documents:input.documents,jobs:input.jobs,packets:input.packets})));
   validateWorkspace({schemaVersion:2,revision:0,...clean});
@@ -31,6 +33,7 @@ export function parseProject(text){
   if(data.protocol===PROJECT_PROTOCOL){if(data.version!==1)throw Error('Версия переносимого проекта не поддерживается.');sourceFormat='portable';}
   else if(data.protocol===undefined&&data.schemaVersion===2&&Number.isInteger(data.revision)&&data.revision>=0)sourceFormat='local-workspace-v2';
   else throw Error('Неизвестный формат. Откройте переносимый проект приложения или workspace.json локальной версии (schemaVersion 2).');
+  if(Array.isArray(data.jobs))data.jobs.forEach(validateJobLegalSource);
   const candidate=withoutCredentials(JSON.parse(serialized({documents:data.documents,jobs:data.jobs,packets:data.packets})));
   // A browser may have persisted the interruption label; normalize it before the
   // original validator, which otherwise admits the original queued/running states.

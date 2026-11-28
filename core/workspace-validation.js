@@ -11,6 +11,28 @@ const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const id=value=>typeof value==='string'&&value.length>0&&value.length<=200;
 const fail=message=>{throw new Error(message);};
 
+// Provenance records how a saved legal run obtained data. It grants no connection
+// authority, authenticates no imported source, and is never used to restore tokens.
+export function validateJobLegalSource(job){
+  if(job?.legalSource===undefined)return;
+  const source=job.legalSource,keys=new Set(['mode','baseUrl','verifiedAt','corpusVersion']);
+  const invalid=()=>fail('Повреждены сведения об источнике норм сохранённой обработки.');
+  if(!['compliance','codes'].includes(job.task)||!object(source)||Object.keys(source).some(key=>!keys.has(key))||!['published','local'].includes(source.mode))invalid();
+  if(source.mode==='local'){
+    if(typeof source.baseUrl!=='string'||source.baseUrl.length>300)invalid();
+    let url;try{url=new URL(source.baseUrl);}catch{invalid();}
+    if(!['http:','https:'].includes(url.protocol)||!['localhost','127.0.0.1'].includes(url.hostname)||url.username||url.password||url.search||url.hash||url.pathname!=='/'||url.origin!==source.baseUrl)invalid();
+  }else if(Object.hasOwn(source,'baseUrl'))invalid();
+  const hasTime=Object.hasOwn(source,'verifiedAt'),hasVersion=Object.hasOwn(source,'corpusVersion');
+  if(hasTime!==hasVersion)invalid();
+  if(hasTime){
+    if(typeof source.verifiedAt!=='string'||source.verifiedAt.length>24||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(source.verifiedAt))invalid();
+    const parsed=new Date(source.verifiedAt),canonical=source.verifiedAt.replace(/(?:\.(\d{1,3}))?Z$/,(_,fraction)=>'.'+(fraction||'').padEnd(3,'0')+'Z');
+    if(!Number.isFinite(parsed.valueOf())||parsed.toISOString()!==canonical)invalid();
+    if(typeof source.corpusVersion!=='string'||!source.corpusVersion.trim()||source.corpusVersion.length>200)invalid();
+  }
+}
+
 export function storedRequest(request={}){
   const keys=['task','documentIds','targetLanguages','instructions','partyRole','jurisdiction','dealFacts','editPlan','clauseIds','glossary','baseDocumentId'];
   const result=Object.fromEntries(keys.filter(key=>request[key]!==undefined).map(key=>[key,request[key]]));
@@ -37,6 +59,7 @@ export function validateWorkspace(snapshot){
   const jobs=new Set(),groups=new Map();
   for(const job of snapshot.jobs){
     if(!object(job)||!id(job.id)||jobs.has(job.id)||!taskNames.has(job.task)||!statuses.has(job.status)||!object(job.request)||!Array.isArray(job.documents)||!job.documents.length||job.documents.length>5||!Array.isArray(job.results)||job.results.length>1200)fail('Повреждена сохранённая обработка.');
+    validateJobLegalSource(job);
     jobs.add(job.id);const originals=new Map();
     if(job.group!==undefined){
       const group=job.group;
