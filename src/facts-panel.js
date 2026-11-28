@@ -87,7 +87,10 @@ export function mountFactsPanel({container, getDocument, getSettings, isBusy=()=
       source={id:op.id,fingerprint:op.fingerprint};selected.clear();applied.clear();
       status.textContent='Предложения готовы. Сверьте смысл и цитаты, отметьте нужные значения и внесите их в форму. Правовая проверка запускается отдельно.';
     } catch(cause) {
-      if(operation===op && !op.cancelled && currentMatches(op))fail(String(cause?.message||cause).split(op.settings?.apiKey||'\0').join('[ключ скрыт]'));
+      if(operation===op && !op.cancelled && currentMatches(op)){
+        status.textContent='Предложения не приняты. Поля не изменены. Проверьте сообщение об ошибке; сведения можно заполнить вручную.';
+        fail(String(cause?.message||cause).split(op.settings?.apiKey||'\0').join('[ключ скрыт]'));
+      }
     } finally {finish(op);}
   }
   async function start() {

@@ -12,19 +12,19 @@ class Node {
   replaceChildren(...children){this.children=children;}
   setAttribute(){}
   addEventListener(type,listener){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(listener);}
-  dispatch(type){for(const listener of this.listeners.get(type)||[])listener({target:this,preventDefault(){}});}
+  dispatch(type){return Promise.all((this.listeners.get(type)||[]).map(listener=>listener({target:this,preventDefault(){}})));}
   add(option){this.children.push(option);}
   scrollIntoView(){}
   showModal(){this.open=true;}
   close(){this.open=false;this.dispatch('close');}
   get childElementCount(){return this.children.length;}
 }
-function harness({execute,transport,persistError=false,save}={}){
-  const nodes=new Map(),saved=[],calls=[],toasts=[],preferences=new Map();const document={querySelector(selector){if(!nodes.has(selector))nodes.set(selector,new Node());return nodes.get(selector);},querySelectorAll(){return [];},createElement(){return new Node();},createTextNode(text){const node=new Node();node.textContent=text;return node;}};
-  const context=vm.createContext({document,crypto:webcrypto,structuredClone,AbortController,URL,console,setTimeout,clearTimeout,window:{addEventListener(){}},Option:function(text,value){return Object.assign(new Node(),{textContent:text,value});},location:{origin:'https://example.test'},localStorage:{setItem:(key,value)=>preferences.set(key,value),getItem:key=>preferences.get(key)||null},parseProject,exportProject,commitProjectReplacement,MAX_PROJECT_BYTES,saveWorkspace:async snapshot=>{saved.push(structuredClone(snapshot));if(save)await save(snapshot);if(persistError)throw Error('controlled quota failure');},loadWorkspace:async()=>({documents:[],jobs:[]}),clearWorkspace:async()=>{},runJob:execute||(async()=>{throw Error('unexpected engine call');}),complete:async(...args)=>{calls.push(args);return transport?transport(...args):'controlled';},applyTranslationReview:(job,payload)=>({version:1,overrides:payload.overrides}),captureToast:text=>toasts.push(text),reviewedTranslations:(job,row)=>row.translations||[],loadLegalContext:async()=>({ready:true}),legalSnapshotInfo:()=>({}),listModels:async()=>[],validateSettings:validateConnectionSettings});
+function harness({execute,transport,persistError=false,save,models,copyText}={}){
+  const nodes=new Map(),saved=[],calls=[],modelCalls=[],toasts=[],clipboardWrites=[],preferences=new Map();const document={querySelector(selector){if(!nodes.has(selector))nodes.set(selector,new Node());return nodes.get(selector);},querySelectorAll(){return [];},createElement(){return new Node();},createTextNode(text){const node=new Node();node.textContent=text;return node;}};
+  const context=vm.createContext({document,crypto:webcrypto,structuredClone,AbortController,URL,console,setTimeout,clearTimeout,window:{addEventListener(){}},Option:function(text,value){return Object.assign(new Node(),{textContent:text,value});},location:{origin:'https://example.test'},navigator:{clipboard:{writeText:async text=>{clipboardWrites.push(text);if(copyText)await copyText(text);}}},localStorage:{setItem:(key,value)=>preferences.set(key,value),getItem:key=>preferences.get(key)||null},parseProject,exportProject,commitProjectReplacement,MAX_PROJECT_BYTES,saveWorkspace:async snapshot=>{saved.push(structuredClone(snapshot));if(save)await save(snapshot);if(persistError)throw Error('controlled quota failure');},loadWorkspace:async()=>({documents:[],jobs:[]}),clearWorkspace:async()=>{},runJob:execute||(async()=>{throw Error('unexpected engine call');}),complete:async(...args)=>{calls.push(args);return transport?transport(...args):'controlled';},applyTranslationReview:(job,payload)=>({version:1,overrides:payload.overrides}),captureToast:text=>toasts.push(text),reviewedTranslations:(job,row)=>row.translations||[],loadLegalContext:async()=>({ready:true}),legalSnapshotInfo:()=>({}),listModels:async settings=>{modelCalls.push(structuredClone(settings));return models?models(settings):[];},validateSettings:validateConnectionSettings});
   let code=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'').replace(/^initialize\(\)\.catch.*$/m,'');
-  code+='\nrenderDocuments=renderConfiguration=renderSummary=renderTasks=renderQueue=renderResults=renderHistory=renderConnection=setBusyControls=()=>{};toast=captureToast;\nglobalThis.api={state,draftFor,multiDraft,setPrimary,buildTaskRequest,prepareRun,executeRun,recoverInterruptedJob,translationComplete,safeData,resultDraft,saveTranslation,renderRoleFields,setPartyRole,persist,savePackets,previewProjectFile,cancelProjectImport,confirmProjectImport,openPacket,replacementBlocked,restoreJob,requestError,rememberConnection,restoreConnection,openSettings,saveSettings,events,settingsDraftProviderChanged,settingsDraftEndpointChanged,setPacketController:controller=>{packetController=controller;}};';
-  vm.runInContext(code,context);return {...context.api,nodes,saved,calls,toasts,preferences};
+  code+='\nconst actualRenderConnection=renderConnection;\nrenderDocuments=renderConfiguration=renderSummary=renderTasks=renderQueue=renderResults=renderHistory=renderConnection=setBusyControls=()=>{};toast=captureToast;\nglobalThis.api={state,draftFor,multiDraft,setPrimary,buildTaskRequest,prepareRun,executeRun,recoverInterruptedJob,translationComplete,safeData,resultDraft,saveTranslation,renderRoleFields,setPartyRole,persist,savePackets,previewProjectFile,cancelProjectImport,confirmProjectImport,openPacket,replacementBlocked,restoreJob,requestError,rememberConnection,restoreConnection,openSettings,saveSettings,events,settingsDraftProviderChanged,settingsDraftEndpointChanged,connectFromMain,actualRenderConnection,renderOllamaHelp,fetchModels,copyOllamaSetup,setPacketController:controller=>{packetController=controller;}};';
+  vm.runInContext(code,context);return {...context.api,nodes,saved,calls,modelCalls,toasts,clipboardWrites,preferences};
 }
 const doc=id=>({id,name:id+'.txt',clauses:[{id:id+'-1',number:'1',text:'1. Source '+id}],text:'1. Source '+id});
 const request=(task,documentIds,provider='ollama')=>({task,documentIds,targetLanguages:['en'],instructions:'',settings:{provider,baseUrl:provider==='ollama'?'http://127.0.0.1:11434':'https://openrouter.ai/api/v1',model:provider==='ollama'?'local:test':'model:free'}});
@@ -193,4 +193,62 @@ test('invalid endpoint cannot partially commit a replacement key or provider',()
   const h=harness();h.events();h.state.settings={provider:'openai',baseUrl:'http://127.0.0.1:1234/v1',model:'local'};h.state.apiKey='bound-key';h.openSettings();
   h.nodes.get('#base-url').value='https://unrelated.example/v1';h.nodes.get('#base-url').dispatch('input');h.nodes.get('#api-key').value='replacement-key';h.nodes.get('#model-select').value='other';h.saveSettings();
   assert.equal(h.state.settings.baseUrl,'http://127.0.0.1:1234/v1');assert.equal(h.state.apiKey,'bound-key');assert.equal(h.nodes.get('#settings-dialog').open,true);assert.equal(h.preferences.size,0);
+});
+
+
+test('first Ollama CTA explicitly requests default endpoint once, while ordinary settings and provider changes stay offline',async()=>{
+  const h=harness({models:()=>[{id:'installed:9b'},{id:'installed:14b'}]});h.events();h.actualRenderConnection();
+  assert.equal(h.nodes.get('#connection-button').textContent,'Подключить Ollama');assert.equal(h.modelCalls.length,0);
+  await h.nodes.get('#settings-button').dispatch('click');assert.equal(h.modelCalls.length,0);h.nodes.get('#settings-dialog').close();
+  h.nodes.get('#provider').value='openai';await h.nodes.get('#provider').dispatch('change');assert.equal(h.modelCalls.length,0);
+  await h.nodes.get('#connection-button').dispatch('click');assert.equal(h.modelCalls.length,1);assert.equal(h.modelCalls[0].provider,'ollama');assert.equal(h.modelCalls[0].baseUrl,'http://127.0.0.1:11434');assert.equal(h.nodes.get('#settings-dialog').open,true);assert.equal(h.state.settings.model,'');assert.equal(h.nodes.get('#model-select').value,'');assert.match(h.nodes.get('#model-select').children[0].textContent,/Выберите установленную модель/);
+});
+
+test('first CTA respects the explicitly persisted custom port while GUI setup changes only the allowed origin',async()=>{
+  const h=harness({models:()=>[{id:'installed:custom'}]});h.state.settings={provider:'ollama',baseUrl:'http://127.0.0.1:11435',model:''};h.rememberConnection();h.state.settings={provider:'ollama',baseUrl:'http://127.0.0.1:11434',model:''};h.restoreConnection();
+  await h.connectFromMain();assert.equal(h.modelCalls.length,1);assert.equal(h.modelCalls[0].baseUrl,'http://127.0.0.1:11435');assert.equal(h.nodes.get('#base-url').value,'http://127.0.0.1:11435');assert.equal(h.nodes.get('#model-select').value,'');assert.equal(h.state.settings.model,'');
+  assert.equal(h.nodes.get('#ollama-command').textContent,'launchctl setenv OLLAMA_ORIGINS "https://example.test"');assert.doesNotMatch(h.nodes.get('#ollama-command').textContent,/OLLAMA_HOST|ollama serve/);assert.equal(h.nodes.get('#ollama-origin').textContent,'https://example.test');assert.ok(!h.nodes.get('#ollama-command').textContent.includes('0.0.0.0'));assert.ok(!h.nodes.get('#ollama-command').textContent.includes('*'));
+});
+
+test('configured connection CTA only opens settings and never refreshes models implicitly',async()=>{
+  const h=harness();h.state.settings.model='chosen:9b';h.actualRenderConnection();assert.equal(h.nodes.get('#connection-button').textContent,'Настроить подключение');await h.connectFromMain();assert.equal(h.modelCalls.length,0);assert.equal(h.state.settings.model,'chosen:9b');
+});
+
+test('first connection failure expands separate permission/CORS help without asserting absence; empty catalog is distinct',async()=>{
+  const h=harness({models:()=>{throw Error('controlled permission failure');}});await h.connectFromMain();assert.equal(h.nodes.get('#ollama-help').open,true);assert.match(h.nodes.get('#model-status').textContent,/не доказывает/);assert.equal(h.modelCalls.length,1);assert.equal(h.state.settings.model,'');
+  const empty=harness({models:()=>[]});await empty.connectFromMain();assert.match(empty.nodes.get('#model-status').textContent,/Сервис ответил, но доступных моделей нет/);assert.equal(empty.nodes.get('#ollama-help').open,false);assert.equal(empty.state.settings.model,'');
+});
+
+
+test('stale Ollama model response cannot populate a changed provider or unlock its newer request',async()=>{
+  const releases=[];const h=harness({models:()=>new Promise(resolve=>releases.push(resolve))});h.events();h.openSettings();const old=h.fetchModels();assert.equal(h.state.loadingModels,true);
+  h.nodes.get('#provider').value='openai';await h.nodes.get('#provider').dispatch('change');const status=h.nodes.get('#model-status').textContent;assert.equal(h.state.loadingModels,false);
+  releases[0]([{id:'old-ollama-model'}]);await old;assert.equal(h.state.models.length,0);assert.equal(h.nodes.get('#model-status').textContent,status);assert.ok(!h.nodes.get('#model-select').children.some(node=>node.value==='old-ollama-model'));
+  const current=h.fetchModels();assert.equal(h.state.loadingModels,true);assert.equal(h.modelCalls[1].provider,'openai');releases[1]([{id:'new-compatible-model'}]);await current;assert.equal(h.state.models[0].id,'new-compatible-model');assert.equal(h.state.loadingModels,false);assert.equal(h.nodes.get('#model-select').value,'');
+});
+
+test('close invalidates an in-flight list so its response cannot alter a reopened settings dialog',async()=>{
+  const releases=[];const h=harness({models:()=>new Promise(resolve=>releases.push(resolve))});h.events();h.openSettings();const old=h.fetchModels();h.nodes.get('#settings-dialog').close();h.openSettings();assert.doesNotMatch(h.nodes.get('#model-status').textContent,/Подключаемся/);const newer=h.fetchModels();
+  releases[0]([{id:'stale-after-close'}]);await old;assert.equal(h.state.models.length,0);assert.equal(h.state.loadingModels,true);assert.equal(h.nodes.get('#list-models').disabled,true);assert.match(h.nodes.get('#model-status').textContent,/Подключаемся/);
+  releases[1]([{id:'current'}]);await newer;assert.equal(h.state.models[0].id,'current');assert.equal(h.state.loadingModels,false);
+});
+
+test('changing endpoint or draft key invalidates old list responses without changing committed credentials',async()=>{
+  for(const field of ['#base-url','#api-key']){
+    let release;const h=harness({models:()=>new Promise(resolve=>{release=resolve;})});h.events();h.state.settings={provider:'openai',baseUrl:'http://127.0.0.1:1234/v1',model:''};h.state.apiKey='bound-local-key';h.openSettings();const pending=h.fetchModels();h.nodes.get(field).value=field==='#base-url'?'http://127.0.0.1:4321/v1':'different-draft-key';await h.nodes.get(field).dispatch('input');const status=h.nodes.get('#model-status').textContent;
+    release([{id:'obsolete'}]);await pending;assert.equal(h.state.models.length,0);assert.equal(h.nodes.get('#model-status').textContent,status);assert.equal(h.state.apiKey,'bound-local-key');assert.equal(h.state.settings.baseUrl,'http://127.0.0.1:1234/v1');
+  }
+});
+
+
+test('existing Ollama GUI help copies exact macOS command and Windows plain origin without starting another server',async()=>{
+  const h=harness();h.events();h.openSettings();assert.equal(h.clipboardWrites.length,0);
+  assert.equal(h.nodes.get('#ollama-command').textContent,'launchctl setenv OLLAMA_ORIGINS "https://example.test"');assert.equal(h.nodes.get('#ollama-windows-origin').textContent,'https://example.test');
+  await h.nodes.get('#copy-ollama-command').dispatch('click');await h.nodes.get('#copy-ollama-origin').dispatch('click');
+  assert.deepEqual(h.clipboardWrites,['launchctl setenv OLLAMA_ORIGINS "https://example.test"','https://example.test']);assert.equal(h.modelCalls.length,0);assert.equal(h.calls.length,0);assert.doesNotMatch(h.clipboardWrites.join(' '),/OLLAMA_HOST|ollama serve|\]\(/);
+  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.ok(!html.includes('ollama serve'));assert.match(html,/Quit Ollama/);assert.match(html,/переменных среды вашего пользователя/);
+});
+
+test('clipboard refusal keeps the exact setup text visible for manual copying',async()=>{
+  const h=harness({copyText:()=>{throw Error('controlled clipboard denial');}});h.openSettings();await h.copyOllamaSetup('mac');assert.match(h.nodes.get('#ollama-copy-status').textContent,/не разрешил копирование/);assert.ok(h.nodes.get('#ollama-copy-status').textContent.endsWith('launchctl setenv OLLAMA_ORIGINS "https://example.test"'));assert.equal(h.nodes.get('#ollama-command').textContent,'launchctl setenv OLLAMA_ORIGINS "https://example.test"');
 });

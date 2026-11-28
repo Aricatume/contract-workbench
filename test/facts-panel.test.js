@@ -54,7 +54,17 @@ test('invented quotes and clipped numeric tokens fail reuse of the actual source
   for(const suggestion of [{field:'amount',value:'500',quote:'The price is 500 USD.'},{field:'amount',value:'10',quote:'Total contract amount: 10'}]){
     const f=fixture({completeFn:()=>JSON.stringify({suggestions:[suggestion]})});await f.click('suggest-facts-button');
     assert.equal(f.calls,1);assert.equal(f.applied.length,0);assert.equal(f.find('facts-proposals').hidden,true);assert.equal(f.errors.length,1);assert.equal(f.busy,false);
+    assert.match(f.find('facts-request-status').textContent,/Предложения не приняты\. Поля не изменены/);
   }
+});
+
+test('a proposed date absent from its exact quote leaves the form unchanged and ends the reading status',async()=>{
+  const f=fixture({completeFn:()=>JSON.stringify({suggestions:[{field:'contractDate',value:'2026-01-03',quote:'Contract date: 2026-01-02.'}]})}),before=structuredClone(f.current);
+  await f.click('suggest-facts-button');
+  assert.equal(f.calls,1);assert.equal(f.errors.length,1);assert.equal(f.applied.length,0);assert.deepEqual(f.current,before);
+  assert.equal(f.busy,false);assert.equal(f.find('facts-proposals').hidden,true);assert.equal(f.find('apply-facts-button').disabled,true);
+  assert.match(f.find('facts-request-status').textContent,/Предложения не приняты\. Поля не изменены/);
+  assert.ok(!f.find('facts-request-status').textContent.includes('Модель читает'));
 });
 
 test('same-id source mutation discards a late response and never reads changed text into the original request',async()=>{
@@ -69,6 +79,7 @@ test('cancellation holds the host busy until the in-flight extractor settles; it
   const running=f.click('suggest-facts-button');f.panel.cancel();assert.equal(signal.aborted,true);assert.equal(f.busy,true);
   await f.click('suggest-facts-button');assert.equal(f.calls,1);release(JSON.stringify({suggestions:proposals()}));await running;
   assert.equal(f.busy,false);assert.equal(f.find('facts-proposals').hidden,true);assert.deepEqual(f.busyChanges,[true,false]);
+  assert.equal(f.find('facts-request-status').textContent,'Извлечение отменено. Сведения в форме не изменены.');
 });
 
 test('cloud extraction requires separate one-call consent, displays document/model and forgets consent for the next call',async()=>{
@@ -87,6 +98,7 @@ test('changing document during cloud consent closes it without model calls or le
 test('model failure has no fallback and errors redact the ephemeral key',async()=>{
   const f=fixture({provider:'openrouter',completeFn:()=>{throw Error('Upstream TEST_ONLY_SENTINEL rejected');}});await f.click('suggest-facts-button');f.find('facts-cloud-consent').checked=true;await f.click('facts-consent-run');
   assert.equal(f.calls,1);assert.equal(f.busy,false);assert.equal(f.errors.length,1);assert.ok(!f.errors[0].includes('TEST_ONLY_SENTINEL'));assert.equal(f.applied.length,0);
+  assert.match(f.find('facts-request-status').textContent,/Предложения не приняты\. Поля не изменены/);
 });
 
 test('oversize input is rejected before completion without truncating the source',async()=>{
