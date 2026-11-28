@@ -67,3 +67,47 @@ test('OpenAI-compatible local model discovery and keyed completion stay on the d
  assert.throws(()=>validateSettings({...s,baseUrl:'http://127.0.0.1:8645/private'}),/этом компьютере/);
  await complete({...s,apiKey:''},[]);assert.equal(calls.at(-1).init.headers.Authorization,undefined);
 });
+
+test('Ollama discovery excludes explicit embedding-only/empty capabilities and cloud aliases, while retaining legacy records',async t=>{
+ const before=globalThis.fetch;t.after(()=>{globalThis.fetch=before;});
+ globalThis.fetch=async()=>reply({models:[
+  {name:'qwen2.5:7b',capabilities:['completion']},
+  {name:'qwen3.5:9b',capabilities:['completion','thinking','vision']},
+  {name:'bge-m3:latest',capabilities:['embedding']},
+  {name:'vision-only',capabilities:['vision']},
+  {name:'empty-capabilities',capabilities:[]},
+  {name:'legacy-no-metadata'},
+  {name:'remote:cloud',capabilities:['completion','thinking']},
+  {name:'remote-host-alias',remote_host:'https://ollama.com',capabilities:['completion']},
+  {name:'remote-model-alias',remote_model:'cloud-model',capabilities:['completion']},
+  null
+ ]});
+ assert.deepEqual(await listModels({provider:'ollama'}),[
+  {id:'qwen2.5:7b',name:'qwen2.5:7b',capabilities:['completion']},
+  {id:'qwen3.5:9b',name:'qwen3.5:9b',capabilities:['completion','thinking','vision']},
+  {id:'legacy-no-metadata',name:'legacy-no-metadata'}
+ ]);
+});
+
+test('completion-only Ollama model omits think and rejects explicit unsupported thinking before chat',async t=>{
+ const before=globalThis.fetch,calls=[];t.after(()=>{globalThis.fetch=before;});
+ globalThis.fetch=async(url,init)=>{calls.push({url,init});return reply(url.endsWith('/api/tags')?{models:[{name:'qwen2.5:7b',capabilities:['completion']},{name:'bge-m3:latest',capabilities:['embedding']}]}:{done:true,done_reason:'stop',message:{content:'Controlled text'}});};
+ const settings={provider:'ollama',model:'qwen2.5:7b'};
+ for(const options of [{},{thinking:false,responseFormat:'json',maxTokens:256}]){
+  assert.equal(await complete(settings,[{role:'user',content:'Synthetic source'}],options),'Controlled text');const body=JSON.parse(calls.at(-1).init.body);
+  assert.equal(Object.hasOwn(body,'think'),false);assert.equal(body.model,settings.model);assert.equal(body.stream,false);
+  if(options.responseFormat){assert.equal(body.format,'json');assert.equal(body.options.num_predict,256);}
+ }
+ const chats=calls.filter(call=>call.url.endsWith('/api/chat')).length;
+ await assert.rejects(complete(settings,[],{thinking:true}),/не поддерживает.*thinking/);
+ await assert.rejects(complete({...settings,model:'bge-m3:latest'},[]),/текстовых моделей/);
+ assert.equal(calls.filter(call=>call.url.endsWith('/api/chat')).length,chats);
+});
+
+test('thinking-capable models retain explicit false by default and true only on request; legacy tags remain compatible',async t=>{
+ const before=globalThis.fetch,calls=[];t.after(()=>{globalThis.fetch=before;});
+ globalThis.fetch=async(url,init)=>{calls.push({url,init});return reply(url.endsWith('/api/tags')?{models:[{name:'thinking-model',capabilities:['completion','thinking']},{name:'legacy'}]}:{done:true,done_reason:'stop',message:{thinking:'not returned',content:'Final text'}});};
+ for(const [model,options,expected] of [['thinking-model',{},false],['thinking-model',{thinking:true},true],['legacy',{},false]]){
+  assert.equal(await complete({provider:'ollama',model},[],options),'Final text');assert.equal(JSON.parse(calls.at(-1).init.body).think,expected);
+ }
+});

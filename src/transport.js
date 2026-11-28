@@ -94,8 +94,10 @@ export async function listModels(input, {signal} = {}) {
   }
   const data = await request(settings, '/api/tags', {signal});
   if (!Array.isArray(data.models)) throw new Error('Ollama не вернула список установленных моделей.');
-  // Cloud models reachable through Ollama are deliberately not labelled local.
-  return data.models.filter(m => typeof m.name === 'string' && m.name.length < 300 && !m.name.includes(':cloud') && !m.remote_host && !m.remote_model).map(m=>({id:m.name,name:m.name}));
+  // Explicit metadata must support text generation; legacy tags without a
+  // capabilities array remain selectable. Remote aliases are never local.
+  return data.models.filter(m => m && typeof m.name === 'string' && m.name.length < 300 && !m.name.includes(':cloud') && !m.remote_host && !m.remote_model && (!Array.isArray(m.capabilities) || m.capabilities.includes('completion')))
+    .map(m=>({id:m.name,name:m.name,...(Array.isArray(m.capabilities)?{capabilities:[...m.capabilities]}:{})}));
 }
 export async function complete(input, messages, {signal, maxTokens=6000, responseFormat, thinking=false} = {}) {
   const settings = validateSettings(input);
@@ -106,8 +108,14 @@ export async function complete(input, messages, {signal, maxTokens=6000, respons
   if (settings.provider === 'ollama') {
     if (settings.model.includes(':cloud')) throw new Error('Выберите установленную локальную модель.');
     const installed = await listModels(settings, {signal});
-    if (!installed.some(model => model.id === settings.model)) throw new Error('Выбранная модель больше не найдена среди локальных моделей Ollama. Обновите список и выберите установленную модель.');
-    body={model:settings.model,messages,stream:false,think:thinking===true,keep_alive:'2m',options:{temperature:0.1,presence_penalty:0,frequency_penalty:0,repeat_penalty:1,num_ctx:32768,num_predict:tokenLimit}};
+    const selected=installed.find(model => model.id === settings.model);
+    if (!selected) throw new Error('Выбранная модель больше не найдена среди локальных текстовых моделей Ollama. Обновите список и выберите установленную модель с генерацией текста.');
+    const capabilitiesKnown=Array.isArray(selected.capabilities),supportsThinking=selected.capabilities?.includes('thinking');
+    if(thinking===true&&capabilitiesKnown&&!supportsThinking)throw new Error('Выбранная модель не поддерживает отдельный режим рассуждения (thinking).');
+    body={model:settings.model,messages,stream:false,keep_alive:'2m',options:{temperature:0.1,presence_penalty:0,frequency_penalty:0,repeat_penalty:1,num_ctx:32768,num_predict:tokenLimit}};
+    // Some completion-only models reject even think:false. Preserve the legacy
+    // request shape only when tags do not declare capabilities.
+    if(!capabilitiesKnown||supportsThinking)body.think=thinking===true;
     if (responseFormat==='json') body.format='json';
   } else if(settings.provider==='openai'){
     if(thinking)throw new Error('Отдельный режим рассуждения доступен только через Ollama.');
