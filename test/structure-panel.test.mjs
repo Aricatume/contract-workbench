@@ -121,6 +121,32 @@ test('R6 progress reports current cost and never reuses legacy stage totals as c
   let release;const f=routedFixture({analyze:input=>{input.onProgress({phase:'descriptors',completed:1,total:1,cost:{descriptorCalls:1,maxVerificationCalls:24,maxTotalCalls:48}});return new Promise(resolve=>{release=()=>resolve(routedAnalysis(input.document));});}});const work=f.click('structure-start');assert.equal(f.find('structure-progress').value,undefined);assert.match(f.find('structure-progress-details').textContent,/Проверок связей запланировано: ещё не определено/);assert.equal(f.find('structure-preview').hidden,true);release();await work;assert.match(f.find('structure-progress-details').textContent,/запланировано: 1; выполнено: 1/);
 });
 
+test('R6 stage-only progress shows the actual stage, planned calls before cost, and blocks separately from calls',async()=>{
+  let emit,resolve;const f=routedFixture({analyze:input=>{emit=input.onProgress;return new Promise(done=>{resolve=()=>done(routedAnalysis(input.document));});}});const work=f.click('structure-start');
+  emit({phase:'partition',done:1,total:1,plan:{partitionCalls:1,maxPartitionCalls:2,maxTotalCalls:2}});
+  assert.match(f.find('structure-status').textContent,/Размечаем/);assert.match(f.find('structure-progress-details').textContent,/Выполнено запросов разметки: 1/);
+  emit({phase:'descriptor_preflight',completed:0,total:2,plan:{descriptorCalls:2,descriptorBlocked:0,maxInputBytes:24000,maxNewCalls:48,maxVerificationCalls:24,verificationCallsPlanned:null}});
+  assert.match(f.find('structure-status').textContent,/Готовим описание/);assert.match(f.find('structure-progress-details').textContent,/запланировано 2 запросов; выполнено 0/);assert.match(f.find('structure-progress-details').textContent,/лимит запросов сопоставления: 48/);assert.doesNotMatch(f.find('structure-progress-details').textContent,/Объём сопоставления станет известен/);
+  emit({phase:'descriptors',completed:12,total:13,callsCompleted:1,descriptorRecords:12});
+  assert.match(f.find('structure-status').textContent,/Описываем исходные блоки/);assert.match(f.find('structure-progress-details').textContent,/запланировано 2 запросов; выполнено 1/);assert.match(f.find('structure-progress-details').textContent,/Описано исходных блоков: 12 из 13/);assert.match(f.find('structure-progress-details').textContent,/Проверок связей запланировано: ещё не определено/);
+  const cost={descriptorCalls:2,descriptorCallsExecuted:2,verificationCallsPlanned:3,verificationCallsExecuted:0,maxVerificationCalls:24,maxTotalCalls:48,totalCalls:2};
+  emit({phase:'verification_preflight',completed:0,total:3,plan:{verificationCallsPlanned:3,verificationPacketsBlocked:0,sourceSegments:13},cost});
+  assert.match(f.find('structure-status').textContent,/объём предстоящих языковых сопоставлений/);assert.match(f.find('structure-progress-details').textContent,/Проверок связей запланировано: 3; выполнено: 0/);
+  emit({phase:'verification',completed:1,total:3,cost:{...cost,verificationCallsExecuted:1,totalCalls:3}});
+  assert.match(f.find('structure-status').textContent,/Проверяем предполагаемые языковые соответствия/);assert.match(f.find('structure-progress-details').textContent,/запланировано: 3; выполнено: 1/);
+  emit({phase:'complete',completed:2,total:2,cost:{...cost,verificationCallsExecuted:0}});
+  assert.match(f.find('structure-status').textContent,/карту и ограничения/);assert.doesNotMatch(f.find('structure-status').textContent,/готова|сопоставление завершено/i);assert.equal(f.find('structure-preview').hidden,true);assert.equal(f.find('structure-progress').value,undefined);
+  resolve();await work;
+});
+
+test('R6 pending cancellation and error retain truthful last-stage counts and ignore late progress',async()=>{
+  for(const cancel of [true,false]){let emit,reject;const f=routedFixture({analyze:input=>{emit=input.onProgress;return new Promise((_done,fail)=>{reject=()=>{const error=Error('Controlled verification failure');error.partial={protocol:'contract-structure/2',status:cancel?'cancelled':'failed',source:{documentId:input.document.id},segments:[],routing:{cost:{actualCalls:3}}};fail(error);};});}});const work=f.click('structure-start');
+    emit({phase:'verification',completed:1,total:3,cost:{descriptorCalls:1,descriptorCallsExecuted:1,verificationCallsPlanned:3,verificationCallsExecuted:1,maxVerificationCalls:24,maxTotalCalls:48,totalCalls:2}});
+    if(cancel){f.panel.cancel();assert.match(f.find('structure-status').textContent,/Остановка запрошена/);assert.equal(f.busy,true);emit({phase:'complete',completed:4,total:4});assert.match(f.find('structure-status').textContent,/Остановка запрошена/);}
+    reject();await work;assert.equal(f.busy,false);assert.match(f.find('structure-progress-details').textContent,/запланировано: 3; выполнено: 1/);assert.match(f.find('structure-status').textContent,cancel?/Разбор остановлен/:/Разбор не принят/);assert.equal(f.find('structure-create').disabled,true);assert.equal(f.find('structure-preview').hidden,true);
+  }
+});
+
 test('only typed non-language pending stays visible without blocking language selection; other global unknowns block',async()=>{
   const pending={message:'Иерархия и продолжения ещё не установлены.',segmentIds:[],code:'pending_non_language_relations',scope:'hierarchy_continuation'};
   for(const extra of [null,{message:'Неизвестное приложение.',segmentIds:[]},{...pending,scope:'other'}]){const f=routedFixture({analyze:({document})=>{const value=routedAnalysis(document);value.unresolved=[pending,...(extra?[extra]:[])];return value;}});await f.click('structure-start');assert.ok(f.visible().includes(pending.message));f.change('structure-language','fr');assert.equal(f.find('structure-prefer-language').disabled,!!extra);await f.click('structure-prefer-language');assert.equal(f.all().some(node=>node.dataset?.excludeSegment==='S2'&&node.checked),!extra);}

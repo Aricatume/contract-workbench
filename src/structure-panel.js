@@ -43,10 +43,10 @@ export function mountStructurePanel({container,getDocument,getSettings,isBusy=()
   const confirmationLabel=el('label',undefined,'check-line'),confirmation=el('input');confirmation.type='checkbox';confirmation.id='structure-confirm';confirmationLabel.append(confirmation,dom.createTextNode('Я проверил исходные фрагменты, выбранные связи и исключения. Создать отдельный подготовленный документ.'));
   const createButton=button('structure-create','Создать подготовленный документ');
   preview.append(previewSummary,languageControls,selectionHint,exclusions,unresolved,content,links,confirmationLabel,createButton);container.append(heading,description,sourceName,controls,status,progress,progressDetails,errorBox,partialPreview,preview);
-  let operation=null,phase='',result=null,error='',adopted=false,preferredLanguage='',excluded=new Set(),accepted=new Set(),progressPlan={},progressDone=0,repairBatches=new Set(),routingCost={},routingCompleted=0,partialResult=null;
+  let operation=null,phase='',result=null,error='',adopted=false,preferredLanguage='',excluded=new Set(),accepted=new Set(),progressPlan={},progressDone=0,repairBatches=new Set(),routingCost={},progressStep={},partialResult=null;
   const currentMatches=ref=>{const current=getDocument();return !!current&&current.id===ref?.document.id&&fingerprint(current)===ref.fingerprint;};
   const reportError=(cause,settings)=>{const message=String(cause?.message||cause||'Не удалось выполнить действие.');error=settings?.apiKey?message.split(settings.apiKey).join('[ключ скрыт]'):message;onError(error);};
-  const clear=()=>{partialResult=null;partialPreview.replaceChildren();routingCost={};routingCompleted=0;progressPlan={};progressDone=0;repairBatches.clear();progressDetails.textContent='';result=null;adopted=false;confirmation.checked=false;preferredLanguage='';excluded.clear();accepted.clear();content.replaceChildren();};
+  const clear=()=>{partialResult=null;partialPreview.replaceChildren();routingCost={};progressStep={};progressPlan={};progressDone=0;repairBatches.clear();progressDetails.textContent='';result=null;adopted=false;confirmation.checked=false;preferredLanguage='';excluded.clear();accepted.clear();content.replaceChildren();};
   const languageName=code=>{if(code==='und')return 'Язык не установлен';if(code==='mul')return 'Несколько языков';try{return new Intl.DisplayNames(['ru'],{type:'language'}).of(code)||code;}catch{return code;}};
   const kindNames={heading:'Заголовок',clause:'Условие',attachment:'Приложение',table:'Таблица',signature:'Подписи',unknown:'Тип не установлен'};
   const linkNames={parent:'Вложенный блок',continuation:'Продолжение текста',language_variant:'Предполагаемые языковые версии'};
@@ -106,7 +106,7 @@ export function mountStructurePanel({container,getDocument,getSettings,isBusy=()
     for(const segment of partial.segments||[])if(typeof segment.text==='string')partialPreview.append(el('pre',segment.text,'structure-source-text'));
     const details=el('details');details.append(el('summary','Полный сохранённый исходник'));
     for(const unit of op.document.sourceBlocks||op.document.clauses||[])details.append(el('pre',unit.text||'','structure-source-text'));partialPreview.append(details);
-    if(partial.routing?.cost)routingCost={...partial.routing.cost};renderProgressDetails();
+    if(partial.routing?.cost)routingCost={...routingCost,...partial.routing.cost};renderProgressDetails();
   }
   function renderPreview(){
     content.replaceChildren();linkList.replaceChildren();unresolved.replaceChildren();exclusions.replaceChildren();languageSelect.replaceChildren();
@@ -145,8 +145,10 @@ export function mountStructurePanel({container,getDocument,getSettings,isBusy=()
     const count=value=>Number.isSafeInteger(value)&&value>=0?value:null;
     const partition=count(progressPlan.partitionCalls);if(analysisProtocol==='contract-structure/2'){
       const parts=[];if(partition!==null)parts.push(`Проходов разметки исходника: ${partition}; максимум с исправлениями: ${count(progressPlan.maxPartitionCalls)??2*partition}.`);
-      if(Object.keys(routingCost).length){const show=value=>count(value)??'ещё не определено';parts.push(`Описание блоков: запланировано ${show(routingCost.descriptorCalls)} запросов; выполнено ${show(routingCost.descriptorCallsExecuted)}. Проверок связей запланировано: ${show(routingCost.verificationCallsPlanned)}; выполнено: ${show(routingCost.verificationCallsExecuted)}. Лимит проверок: ${show(routingCost.maxVerificationCalls)}; лимит запросов сопоставления: ${show(routingCost.maxTotalCalls)}. Разметка исходника считается отдельно.`);}
+      if(Object.keys(routingCost).length||count(progressPlan.descriptorCalls)!==null){const show=value=>count(value)??'ещё не определено';parts.push(`Описание блоков: запланировано ${show(routingCost.descriptorCalls??progressPlan.descriptorCalls)} запросов; выполнено ${show(routingCost.descriptorCallsExecuted)}. Проверок связей запланировано: ${show(routingCost.verificationCallsPlanned??progressPlan.verificationCallsPlanned)}; выполнено: ${show(routingCost.verificationCallsExecuted)}. Лимит проверок: ${show(routingCost.maxVerificationCalls??progressPlan.maxVerificationCalls)}; лимит запросов сопоставления: ${show(routingCost.maxTotalCalls??progressPlan.maxNewCalls)}. Разметка исходника считается отдельно.`);}
       else parts.push('Объём сопоставления станет известен после разметки исходника.');
+      if(progressStep.phase==='partition')parts.push(`Выполнено запросов разметки: ${progressDone}. Исправляющих проходов: ${Math.max(count(progressPlan.repairCalls)||0,repairBatches.size)}.`);
+      if(progressStep.phase==='descriptors')parts.push(`Описано исходных блоков: ${count(progressStep.completed)??0} из ${count(progressStep.total)??'ещё не определено'}.`);
       progressDetails.textContent=parts.join(' ');return;
     }if(partition===null){progressDetails.textContent='';return;}
     const maximum=count(progressPlan.maxPartitionCalls)??2*partition,reconciliation=count(progressPlan.reconciliationCalls),repairs=Math.max(count(progressPlan.repairCalls)||0,repairBatches.size);
@@ -166,8 +168,8 @@ export function mountStructurePanel({container,getDocument,getSettings,isBusy=()
     createButton.disabled=locked||adopted||!result||!currentMatches(result)||!confirmation.checked||excluded.size>=result.analysis.segments.length;
     renderPreview();
   }
-  function finish(op){if(operation!==op)return;op.settings=null;operation=null;phase='';setBusy(false);render();}
-  function cancel(){const op=operation;if(!op||phase!=='analyzing')return;op.cancelled=true;op.controller.abort();status.textContent='Разбор остановлен. Исходный договор не изменён.';render();}
+  function finish(op){if(operation!==op)return;if(op.cancelled)status.textContent='Разбор остановлен. Исходный договор не изменён.';op.settings=null;operation=null;phase='';setBusy(false);render();}
+  function cancel(){const op=operation;if(!op||phase!=='analyzing')return;op.cancelled=true;op.controller.abort();status.textContent='Остановка запрошена. Ждём завершения текущего запроса; исходник не изменён.';render();}
   function sync(){
     if(operation&&phase==='analyzing'&&!currentMatches(operation))cancel();
     if((result&&!currentMatches(result))||(partialResult&&!currentMatches(partialResult))){clear();error='';status.textContent='Выбран другой источник. Предыдущий разбор не применяется.';}
@@ -184,10 +186,14 @@ export function mountStructurePanel({container,getDocument,getSettings,isBusy=()
       try{
         const analysis=await analyze({document:snapshot,settings,signal:op.controller.signal,onProgress:update=>{
           if(operation!==op||op.cancelled||!currentMatches(op))return;
+          progressStep={phase:update?.phase,completed:update?.completed,total:update?.total};
+          const stageMessages={partition:'Размечаем точные исходные фрагменты.',descriptor_preflight:'Готовим описание исходных блоков.',descriptors:'Описываем исходные блоки для поиска языковых соответствий.',verification_preflight:'Проверяем объём предстоящих языковых сопоставлений.',verification:'Проверяем предполагаемые языковые соответствия по полным текстам.',complete:'Подготавливаем карту и ограничения для просмотра.'};
           if(typeof update?.message==='string')status.textContent=update.message;
+          else if(stageMessages[update?.phase])status.textContent=stageMessages[update.phase];
           if(update?.plan&&typeof update.plan==='object')progressPlan={...progressPlan,...update.plan};
           if(update?.cost&&typeof update.cost==='object')routingCost={...routingCost,...update.cost};
-          if(Number.isSafeInteger(update?.completed)&&update.completed>=0)routingCompleted=update.completed;
+          if(update?.phase==='descriptor_preflight')routingCost.descriptorCallsExecuted=0;
+          if(update?.phase==='descriptors'&&Number.isSafeInteger(update.callsCompleted)&&update.callsCompleted>=0)routingCost.descriptorCallsExecuted=update.callsCompleted;
           if(Number.isSafeInteger(update?.done)&&update.done>=0)progressDone=update.done;
           if(update?.repair?.batchId)repairBatches.add(update.repair.batchId);
           renderProgressDetails();
