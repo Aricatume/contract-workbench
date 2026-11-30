@@ -1,4 +1,6 @@
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, HeadingLevel, AlignmentType, Footer, PageNumber, BorderStyle } from 'docx';
+import { readTableContent, renderTableContent } from './table-content.js';
+import { validateTableTranslation } from './table-translation.js';
 import { reviewedTranslations, translationReviewSummary, validateTranslationReview } from './translation-review.js';
 
 const TASK_NAMES = { translate: 'Перевод', risks: 'Риски', suggest: 'Предложения правок', edit: 'Правки пользователя', compare: 'Сравнение договоров', merge: 'Переговорная редакция', compliance: 'Разбор по валютным нормам', codes: 'Подготовка кодов и документов' };
@@ -9,8 +11,9 @@ export async function exportSourceDocument(source,format='docx') {
   if(!source||typeof source.id!=='string'||!Array.isArray(source.clauses)||!source.clauses.length||source.clauses.length>600||source.clauses.some(c=>!c||typeof c.text!=='string')||source.clauses.reduce((n,c)=>n+c.text.length,0)>180000)throw new Error('Нужен непустой подготовленный договор.');
   if(!['docx','txt'].includes(format))throw new Error('Выберите DOCX или TXT договора.');
   const name=String(source.name||'Договор').replace(/\.(docx?|pdf|txt|md)$/i,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,180)||'Договор';
-  if(format==='txt')return {filename:name+'.txt',contentType:'text/plain; charset=utf-8',buffer:Buffer.from(source.clauses.map(c=>c.text).join('\n\n'))};
-  const document=new Document({creator:'Contract Workbench',title:String(source.name||'Договор'),styles:{default:{document:{run:{font:{ascii:'Times New Roman',hAnsi:'Times New Roman',eastAsia:'Songti SC',cs:'Times New Roman'},size:22,color:'000000'},paragraph:{spacing:{after:140}}}}},sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:1000,right:1000,bottom:1000,left:1000}}},children:source.clauses.flatMap(c=>contractContent(c.text,c.kind)),footers:{default:new Footer({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({children:[PageNumber.CURRENT]})]})]})}}]});
+  const sections=source.clauses.map(clause=>({clause,table:cleanSourceTable(source,clause)}));
+  if(format==='txt')return {filename:name+'.txt',contentType:'text/plain; charset=utf-8',buffer:Buffer.from(sections.map(s=>s.table?renderTableContent(s.table).text:s.clause.text).join('\n\n'))};
+  const document=new Document({creator:'Contract Workbench',title:String(source.name||'Договор'),styles:{default:{document:{run:{font:{ascii:'Times New Roman',hAnsi:'Times New Roman',eastAsia:'Songti SC',cs:'Times New Roman'},size:22,color:'000000'},paragraph:{spacing:{after:140}}}}},sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:1000,right:1000,bottom:1000,left:1000}}},children:sections.flatMap(s=>s.table?tableContent(s.table):contractContent(s.clause.text,s.clause.kind)),footers:{default:new Footer({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({children:[PageNumber.CURRENT]})]})]})}}]});
   return {filename:name+'.docx',contentType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:await Packer.toBuffer(document)};
 }
 
@@ -84,9 +87,50 @@ function contractSections(job) {
   const expected=job.request?.targetLanguages || [];
   return source.clauses.map(c=>{
     const r=byClause.get(c.id);
-    if(!r || r.source!==c.text || !expected.length || r.translations?.length!==expected.length || expected.some(lang=>r.translations.filter(t=>t.language===lang&&typeof t.text==='string'&&t.text.trim()).length!==1)) throw new Error('Переводы не покрывают все пункты и языки.');
-    return {source:c.text,translations:reviewedTranslations(job,r),kind:c.kind};
+    if(!r || r.source!==c.text || !expected.length || r.translations?.length!==expected.length || expected.some(lang=>r.translations.filter(t=>t.language===lang&&typeof t.text==='string'&&(t.tableTranslation||t.text.trim())).length!==1)) throw new Error('Переводы не покрывают все пункты и языки.');
+    if(r.documentId!==source.id)throw new Error('Результат относится к другому исходному документу.');
+    const table=cleanSourceTable(source,c),translations=reviewedTranslations(job,r);
+    if(table)for(const translation of translations){
+      if(!translation.tableTranslation){
+        if(table.source.kind!=='legacy-docx-table')throw new Error('Для чистого договора нужен перевод по ячейкам этой таблицы. Повторите перевод таблицы; исходный отчёт доступен отдельно.');
+      }else validateTableTranslation(source,c,translation,{allowOperator:true});
+    }
+    return {source:table?renderTableContent(table).text:c.text,translations,kind:c.kind,table};
   });
+}
+
+// Historical marker-only documents keep their literal fallback; current metadata
+// and all native-table lineage must replay against the source before clean export.
+function cleanSourceTable(document,clause) {
+  if(!clause.table&&!document.sourceArtifacts&&!clause.sourceEvidence&&!clause.sourceLineage)return null;
+  try{return readTableContent(document,clause);}catch(error){
+    if(error.code==='TABLE_CONTENT_UNAVAILABLE')throw Object.assign(new Error('Таблица изменена без карты ячеек. Чистый договор недоступен: вернитесь к исходной таблице и внесите правки по ячейкам либо повторно импортируйте исправленный файл. Отчёт можно скачать отдельно.'),{code:error.code});
+    throw error;
+  }
+}
+const tableTexts=translation=>translation?Object.fromEntries(translation.tableTranslation.cells.map(c=>[c.cellId,c.text])):undefined;
+function tableContent(snapshot,translation) {
+  const view=renderTableContent(snapshot,tableTexts(translation));
+  // No inferred vertical spans, page joins, rotation or filled unknown holes.
+  const canGrid=!snapshot.holes.length&&snapshot.pagePieces.length<=1&&['rot_0','unknown'].includes(snapshot.orientation)&&!snapshot.cells.some(c=>c.verticalMerge)&&snapshot.numCols<=10;
+  if(!canGrid)return paragraphs(view.text);
+  const border={style:BorderStyle.SINGLE,size:4,color:'D9D9D9'};
+  const cellsById=new Map(snapshot.cells.map(c=>[c.id,c]));
+  let headerPrefix=true;
+  const rows=view.rows.map(row=>{
+    const starts=row.slots.filter(s=>s.kind==='cell');
+    const header=headerPrefix&&row.slots.every(slot=>{
+      const source=cellsById.get(slot.cellId);
+      return source?.header.column===true&&source.rowStart===row.row&&source.rowEnd===row.row+1;
+    });
+    headerPrefix=header;
+    return new TableRow({tableHeader:header||undefined,children:starts.map(slot=>new TableCell({
+      columnSpan:slot.columnSpan>1?slot.columnSpan:undefined,rowSpan:slot.rowSpan>1?slot.rowSpan:undefined,width:{size:100*slot.columnSpan/snapshot.numCols,type:WidthType.PERCENTAGE},
+      shading:slot.header.column===true?{fill:'E8EEF4'}:undefined,margins:{top:100,bottom:100,left:100,right:100},
+      children:paragraphs(slot.text)
+    }))});
+  });
+  return [new Table({width:{size:100,type:WidthType.PERCENTAGE},columnWidths:Array(snapshot.numCols).fill(Math.floor(10106/snapshot.numCols)),borders:{top:border,bottom:border,left:border,right:border,insideHorizontal:border,insideVertical:border},rows})];
 }
 
 function contractContent(text,kind) {
@@ -138,7 +182,13 @@ export async function exportJob(job, format = 'docx', layout = 'review') {
   for (const result of job.results) {
     children.push(p(`Пункт ${result.number}`, { heading: HeadingLevel.HEADING_1 }));
     const translations = reviewedTranslations(job,result);
-    if (translations.length) {
+    const sourceDocument=job.documents?.find(d=>d.id===result.documentId),sourceClause=sourceDocument?.clauses.find(c=>c.id===result.clauseId);
+    let table=null;
+    if(sourceClause&&sourceClause.text===result.source){try{table=cleanSourceTable(sourceDocument,sourceClause);}catch{ /* Raw report remains available for a source that has lost its current table view. */ }}
+    if(table&&translations.length&&translations.every(t=>t.tableTranslation)) {
+      children.push(p('Оригинал',{heading:HeadingLevel.HEADING_2}),...tableContent(table));
+      for(const translation of translations)children.push(p(translation.language.toUpperCase()+(translation.operatorEdited?' — операторская редакция':''),{heading:HeadingLevel.HEADING_2}),...tableContent(table,translation));
+    } else if (translations.length) {
       const count = translations.length + 1;
       const width = 100 / count;
       children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [
@@ -154,8 +204,8 @@ export async function exportJob(job, format = 'docx', layout = 'review') {
   if(sections) {
     children.splice(0,children.length,p('Рабочая редакция договора',{heading:HeadingLevel.TITLE}),p('Черновик перевода для проверки и согласования сторонами. Порядок языков не устанавливает преимущество одной из версий.',{spacing:{after:240}}),...contractReviewNotice(job).map(text=>p(text)));
     for(const section of sections){
-      children.push(p('Исходная редакция',{run:{bold:true},keepNext:true}),...contractContent(section.source,section.kind));
-      for(const translation of section.translations)children.push(p(translation.language==='en'?'English':translation.language==='zh'?'中文':translation.language.toUpperCase(),{run:{bold:true},keepNext:true}),...contractContent(translation.text,section.kind));
+      children.push(p('Исходная редакция',{run:{bold:true},keepNext:true}),...(section.table?tableContent(section.table):contractContent(section.source,section.kind)));
+      for(const translation of section.translations)children.push(p(translation.language==='en'?'English':translation.language==='zh'?'中文':translation.language.toUpperCase(),{run:{bold:true},keepNext:true}),...(section.table&&translation.tableTranslation?tableContent(section.table,translation):contractContent(translation.text,section.kind)));
       children.push(p('',{spacing:{after:120}}));
     }
   }

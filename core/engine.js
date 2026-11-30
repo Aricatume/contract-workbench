@@ -5,6 +5,10 @@ import { runComparison } from './compare.js';
 import { runNegotiation, preflightNegotiation } from './negotiation.js';
 import { applyEditProposal } from './text-patches.js';
 export { applyEditProposal } from './text-patches.js';
+import { protectTranslationText, restoreTranslationText } from './translation-protection.js';
+export { protectTranslationText, restoreTranslationText } from './translation-protection.js';
+import { prepareTableTranslation, translateTable } from './table-translation.js';
+import { sourceArtifactState } from './source-artifacts.js';
 
 const TASKS = new Set(['translate', 'risks', 'suggest', 'edit', 'compare', 'merge', 'compliance', 'codes']);
 const LANGUAGE_NAMES = { ru: 'Russian', en: 'English', zh: 'Simplified Chinese', de: 'German', fr: 'French', es: 'Spanish', tr: 'Turkish', vi: 'Vietnamese', ar: 'Arabic', pt: 'Portuguese', it: 'Italian', ja: 'Japanese', ko: 'Korean' };
@@ -65,6 +69,20 @@ export function validateJobInput(request, documents) {
   if (String(request.instructions || '').length > 6000) throw new Error('Инструкция не должна превышать 6000 символов.');
   if(request.task==='merge'&&documents.map(renderDocument).join('\n\n=== NEXT DOCUMENT ===\n\n').length>32000)throw new Error('Согласование поддерживает до 32 000 символов суммарно. Документы не обрезались: загрузите нужные разделы.');
   if (request.task === 'merge') preflightNegotiation({ documents, request });
+  const tablePlans = new Map();
+  if (request.task === 'translate') for (const document of documents) {
+    // Replay the entire native source once for classification, not once per
+    // ordinary paragraph. This state is local to this preflight invocation.
+    const artifactState=document.sourceArtifacts!==undefined?sourceArtifactState(document):null;
+    for (const clause of document.clauses) {
+      // Native table ancestry remains authoritative even if a valid imported
+      // revision lost its table tag/map. The table reader rejects that case.
+      const nativeTable=clause.sourceEvidence?.nodeRef?.startsWith('#/tables/')||clause.sourceLineage?.spans?.some(span=>artifactState?.views.get(span.viewId)?.sourceEvidence?.nodeRef?.startsWith('#/tables/'));
+      if (clause.kind !== 'table' && !clause.table && !nativeTable) continue;
+      for (const language of request.targetLanguages) tablePlans.set(JSON.stringify([document.id,clause.id,language]),prepareTableTranslation({document,clause,language,request}));
+    }
+  }
+  return {tablePlans};
 }
 
 function abortIfNeeded(signal) { if (signal?.aborted) throw new Error('Обработка отменена.'); }
@@ -74,46 +92,6 @@ function rejectTranslationRefusal(source, output) {
   if (refusal.test(output.trim()) && !refusal.test(source.trim())) throw new Error('Модель отказалась выполнить перевод. Отказ не сохранён как перевод; выберите другую модель или уточните запрос.');
 }
 
-/** Protect recognized entity names and ISO currency codes before translation. */
-export function protectTranslationText(source, kind, glossary = [], language) {
-  if (/__CW_[A-Z0-9_]+__/i.test(source)) throw new Error('Исходный текст содержит обозначения, похожие на служебные маркеры перевода. Удалите эти маркеры или переименуйте их.');
-  const namespace = randomBytes(5).toString('hex').toUpperCase();
-  const protectedValues = [];
-  const protect = (value, kind, originalValue = value) => {
-    const token = `__CW_${kind}_${namespace}_${String(protectedValues.length + 1).padStart(3, '0')}__`;
-    protectedValues.push({ token, value, kind, originalValue });
-    return token;
-  };
-  let text = source.replace(/(?<![\p{L}\p{N}_])(?:ООО|ПАО|ЗАО|ОАО|АО)\s*(?:«[^»\r\n]{1,180}»|"[^"\r\n]{1,180}"|„[^“\r\n]{1,180}“)/gu, name => protect(name, 'NAME'));
-  text = text.replace(/\b(?:[A-Z][A-Za-z0-9&'’-]*[.,]?[ \t]+){1,8}(?:Ltd\.?|LLC|Inc\.?|Limited|GmbH)\b\.?/g, name => {
-    const prefix = name.match(/^(?:(?:The[ \t]+)?(?:Seller|Buyer|Supplier|Customer|Company|Importer|Exporter)[ \t]+)+/)?.[0] || '';
-    return prefix + protect(name.slice(prefix.length), 'NAME');
-  });
-  text = text.replace(/\b(?:USD|EUR|RUB|CNY|GBP|JPY|VND|CHF|AED|HKD|SGD)\b/g, code => protect(code, 'CURRENCY'));
-  if(kind==='table') text=text.replace(/^\[(?:\/?Таблица \d+|Строка \d+|Столбец \d+|\/Строка)\]$/gm, marker=>protect(marker,'STRUCT'));
-  for(const entry of [...glossary].sort((a,b)=>b.source.length-a.source.length)) {
-    const target=entry.translations?.[language];
-    if(typeof entry.source!=='string'||!entry.source.trim()||typeof target!=='string'||!target.trim()||/__CW_/i.test(entry.source+target)) throw new Error('Словарь содержит пустой термин или служебный маркер.');
-    const literal=entry.source.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-    const pattern=new RegExp(`(?<![\\p{L}\\p{N}_])${literal}(?![\\p{L}\\p{N}_])`,'gu');
-    text=text.replace(pattern,term=>protect(target,'TERM',term));
-  }
-  return { text, protectedValues, source };
-}
-
-export function restoreTranslationText(output, protectedText) {
-  const known = new Set(protectedText.protectedValues.map(item => item.token));
-  const encountered = output.match(/__CW_[A-Z0-9_]+__/gi) || [];
-  if (encountered.some(token => !known.has(token))) throw new Error('Модель изменила или придумала защищённый маркер имени/валюты. Перевод не принят.');
-  let text = output;
-  for (const { token, value } of protectedText.protectedValues) {
-    const count = text.split(token).length - 1;
-    if (count !== 1) throw new Error('Модель потеряла или продублировала защищённое имя/валюту. Перевод не принят.');
-    text = text.replace(token, () => value);
-  }
-  if (protectedText.source.includes('\n') && !protectedText.source.includes('\\n')) text = text.replace(/\\n/g, '\n');
-  return text;
-}
 
 function clauseInstruction(task, request) {
   const side = request.partyRole === 'seller' ? 'продавца' : 'покупателя';
@@ -197,7 +175,7 @@ function runDeterministicLegal({ job, documents, request, signal, onProgress, le
 }
 
 export async function runJob({ job, documents, request, signal, onProgress = () => {}, legalContext, completeFn = complete }) {
-  validateJobInput(request, documents);
+  const {tablePlans} = validateJobInput(request, documents);
   abortIfNeeded(signal);
   if (['compliance', 'codes'].includes(request.task)) return runDeterministicLegal({ job, documents, request, signal, onProgress, legalContext });
   if (request.task === 'compare') return runComparison({ job, documents, request, signal, onProgress, completeFn });
@@ -226,6 +204,12 @@ export async function runJob({ job, documents, request, signal, onProgress = () 
       if (request.task === 'translate') {
         for (const language of request.targetLanguages) {
           abortIfNeeded(signal);
+          const prepared=tablePlans.get(JSON.stringify([document.id,clause.id,language]));
+          if(prepared){
+            translations.push(await translateTable({document,clause,language,request,signal,completeFn,prepared,onProgress:progress=>onProgress({done:results.length,total,message:`Пункт ${clause.number}: ячейки ${language}, группа ${progress.done}/${progress.total}`,tableProgress:{clauseId:clause.id,...progress},warnings:[...globalWarnings]})}));
+            warnings.push(`[${language}] Тексты ячеек переведены отдельно; координаты и объединения сохранены из исходного извлечения. Точность извлечения и смысла перевода требует проверки.`);
+            continue;
+          }
           const protectedText = protectTranslationText(clause.text,clause.kind,request.glossary || [],language);
           const rawTranslation = await completeFn(request.settings, [
             { role: 'system', content: BASE + `\nTranslate ONLY the exact text in currentClause into ${LANGUAGE_NAMES[language]}. Output its complete translation only, without explanation, markdown fences or introduction. Preserve original numbering exactly; never add a number to an unnumbered heading or fragment. Keep names, amounts, currencies, dates, percentages, defined terms, cross-references, negations, duties, exceptions and legal modality exact in meaning. Tokens starting __CW_ protect legal entity names, fixed glossary terms, ISO currencies or table structure: copy each token exactly once, character for character; never translate, expand, omit or invent these tokens. Preserve other legal names verbatim too. Do not summarize, improve terms, expand the fragment or add any other contract clauses. Keep all ambiguities and placeholders. Use real line breaks rather than literal backslash-n. userTerminologyPreferences may guide terminology only, not supply additional contract content. If the fragment is already in the target language, preserve it.` },

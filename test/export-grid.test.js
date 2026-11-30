@@ -26,7 +26,7 @@ test('DOCX skipped leading grid cell exports exact numbered row/cell text, not a
  assert.deepEqual(document.sourceBlocks[0].table.rows.map(r=>r.cells.map(c=>c.column)),[[2],[1]]);
  const before=JSON.stringify(document),xml=await exportedXml(document);
  assert.equal(all(xml,'tbl').length,0);
- assert.deepEqual(lines(xml),document.clauses[0].text.split('\n'));
+ assert.deepEqual(lines(xml),['Строка 1, столбец 1: [содержимое не установлено]','','Строка 1, столбец 2:','Quantity: 10','','Строка 2, столбец 1:','Unit price: USD 20','','Строка 2, столбец 2: [содержимое не установлено]']);
  assert.equal(JSON.stringify(document),before);
 });
 
@@ -35,7 +35,7 @@ test('consecutive rectangular DOCX cells still export a table with values in the
  const xml=await exportedXml(document);
  assert.equal(all(xml,'tbl').length,1);
  assert.deepEqual(all(xml,'tr').map(row=>all(row,'tc').map(c=>all(c,'t').map(t=>t.textContent).join(''))),[
-  ['Item','Quantity','Unit price'],['Valve A','10','USD 20'],['Valve B','[Пустая ячейка]','EUR 30']
+  ['Item','Quantity','Unit price'],['Valve A','10','USD 20'],['Valve B','','EUR 30']
  ]);
  assert.ok(!lines(xml).some(line=>/^\[(?:Строка|Столбец|Таблица)/.test(line)));
 });
