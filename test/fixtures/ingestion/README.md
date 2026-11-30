@@ -6,10 +6,10 @@ accuracy. PDFs and page PNGs are generated into ignored
 `output/ingestion/fixtures/`; the expected JSON files here are reproducible test
 inputs and contain the PDF hashes.
 
-Generate all six fixtures with the bundled Python:
+Generate all six fixtures with Python and the dependencies described below:
 
 ```sh
-/Users/aricatume/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3 scripts/generate-invoice-fixtures.py
+python3 scripts/generate-invoice-fixtures.py
 ```
 
 The generator uses ReportLab, pypdf and Pillow, and renders with bundled
