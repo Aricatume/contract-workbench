@@ -11,6 +11,9 @@
     "build": "node scripts/build.mjs",
     "test": "node --test test/*.test.js test/*.test.mjs",
     "legal:bridge": "node bridge/start.mjs",
+    "companion": "node bridge/start.mjs",
+    "docling:install": "node scripts/install-docling.mjs",
+    "docling:serve": "node bridge/docling-service.mjs",
     "legal:mcp": "node bridge/mcp-server.mjs"
   },
   "dependencies": {

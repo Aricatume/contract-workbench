@@ -1,4 +1,5 @@
 // Portable source-map algorithm. No transport, filesystem, model or UI side effects.
+import {sourceArtifactState,sourceLineageFor,sliceSourceLineage,combineSourceLineage,generatedSourceLineage,retainedSourceArtifacts} from './source-artifacts.js';
 export const STRUCTURE_PROTOCOL = 'contract-structure/1';
 export const PARTITION_PROTOCOL = 'contract-partition/1';
 const MAX_BYTES = 24000, FRAGMENT_BYTES = 6000, MAX_BATCH_FRAGMENTS = 24;
@@ -78,6 +79,7 @@ function boundedMessages(messages,maximum,responseFormat){check(requestBytes(mes
 
 async function sourceSnapshot(document){
   check(object(document)&&boundedText(document.id,200),'STRUCTURE_SOURCE','Нужен исходный документ со стабильным ID.');
+  const artifactState=sourceArtifactState(document);
   const native=Object.hasOwn(document,'sourceBlocks');
   const blocks=native?document.sourceBlocks:document.clauses;
   check(Array.isArray(blocks)&&blocks.length>0&&blocks.length<=6000,'STRUCTURE_SOURCE','Для разбора нужны от 1 до 6 000 исходных блоков.');
@@ -89,10 +91,11 @@ async function sourceSnapshot(document){
     seen.add(block.id);
     const unit={id:'U'+(index+1),[native?'sourceBlockId':'legacyClauseId']:block.id,kind:typeof block.kind==='string'?block.kind:block.table?'table':'legacy',text:block.text};
     for(const key of ['table','sourcePage','sourcePart','auxiliaryLabel','sourceLabel','readingOrder'])if(block[key]!==undefined)unit[key]=copy(block[key]);
+    if(artifactState){unit.sourceLineage=sourceLineageFor(block,artifactState);if(block.sourceEvidence)unit.sourceEvidence=copy(block.sourceEvidence);if(block.sourceLocations)unit.parentSourceLocations=copy(block.sourceLocations);if(block.legacyTableSource)unit.legacyTableSource=copy(block.legacyTableSource);}
     units.push(unit);
   }
   check(units.some(unit=>unit.text.trim()),'STRUCTURE_SOURCE','В исходнике нет непустого текста.');
-  const base={documentId:document.id,mode:native?'sourceBlocks':'legacyClauses',units};
+  const base={documentId:document.id,mode:native?'sourceBlocks':'legacyClauses',units,...(artifactState?{sourceArtifactManifest:copy(artifactState.manifest)}:{})};
   return {...base,sha256:await digest(base)};
 }
 
@@ -430,6 +433,7 @@ export async function materializePartitionSelection({document,partitionSnapshot,
 }
 
 function projectSourceDocument({document,analysis,selection}){
+  const artifactState=sourceArtifactState(document);
   exactKeys(selection,['confirmed','acceptedLinkIds','excludedSegmentIds'],['preferredLanguage']);
   check(selection.confirmed===true,'STRUCTURE_CONFIRMATION','Сначала просмотрите карту и явно подтвердите выбранные изменения.');
   const knownSegments=new Set(analysis.segments.map(s=>s.id)),knownLinks=new Set(analysis.links.map(l=>l.id));
@@ -447,15 +451,16 @@ function projectSourceDocument({document,analysis,selection}){
     const first=selected[i];if(used.has(first.id))continue;let group=[first],unit=analysis.source.units.find(u=>u.id===first.sourceSpans[0].unitId);
     if(tables.has(unit.id))group=selected.filter(s=>s.sourceSpans[0].unitId===unit.id);
     else{let last=first;while(successor.has(last.id)){last=selected.find(s=>s.id===successor.get(last.id));group.push(last);}}
-    let text='';for(const [position,s] of group.entries()){const previous=group[position-1];const separator=previous&&previous.sourceSpans[0].unitId!==s.sourceSpans[0].unitId?'\n\n':'';text+=separator+s.text;if(separator)joins.push({afterSegmentId:previous.id,beforeSegmentId:s.id,separator});used.add(s.id);}
+    let text='';const lineageParts=[];for(const [position,s] of group.entries()){const previous=group[position-1];const separator=previous&&previous.sourceSpans[0].unitId!==s.sourceSpans[0].unitId?'\n\n':'';text+=separator+s.text;if(separator)joins.push({afterSegmentId:previous.id,beforeSegmentId:s.id,separator});if(artifactState){if(separator)lineageParts.push({text:separator,lineage:generatedSourceLineage(separator)});const span=s.sourceSpans[0],sourceUnit=analysis.source.units.find(u=>u.id===span.unitId);lineageParts.push({text:s.text,lineage:sliceSourceLineage(sourceUnit.sourceLineage,sourceUnit.text,span.start,span.end)});}used.add(s.id);}
     const id='structure-block-'+(blocks.length+1),block={id,kind:tables.has(unit.id)?'table':first.kind,text,segmentIds:group.map(s=>s.id),sourceSpans:group.flatMap(s=>s.sourceSpans)};
     const locationKeys=['sourcePage','sourcePart','auxiliaryLabel','sourceLabel','readingOrder'];
-    block.sourceLocations=block.sourceSpans.map(span=>{const u=analysis.source.units.find(item=>item.id===span.unitId);return {...span,sourceKind:u.kind,...Object.fromEntries(locationKeys.filter(key=>u[key]!==undefined).map(key=>[key,copy(u[key])]))};});
+    block.sourceLocations=block.sourceSpans.map(span=>{const u=analysis.source.units.find(item=>item.id===span.unitId);return {...span,sourceKind:u.kind,...Object.fromEntries(locationKeys.filter(key=>u[key]!==undefined).map(key=>[key,copy(u[key])])),...(artifactState?{...(u.sourceEvidence?{sourceEvidence:copy(u.sourceEvidence)}:{}),...(u.parentSourceLocations?{parentSourceLocations:copy(u.parentSourceLocations)}:{})}:{})};});
+    if(artifactState)block.sourceLineage=combineSourceLineage(lineageParts);
     if(new Set(block.sourceSpans.map(span=>span.unitId)).size===1)for(const key of locationKeys)if(unit[key]!==undefined)block[key]=copy(unit[key]);
-    if(tables.has(unit.id)){check(text===unit.text,'STRUCTURE_TABLE_PARTIAL','Табличный исходник изменён.');if(unit.table!==undefined)block.table=copy(unit.table);}
+    if(tables.has(unit.id)){check(text===unit.text,'STRUCTURE_TABLE_PARTIAL','Табличный исходник изменён.');if(unit.table!==undefined)block.table=copy(unit.table);if(unit.legacyTableSource)block.legacyTableSource=copy(unit.legacyTableSource);}
     blocks.push(block);
   }
   const id=globalThis.crypto.randomUUID(),clauses=blocks.filter(b=>b.text.trim()).map((b,i)=>({...copy(b),id:'clause-'+(i+1),number:'§'+(i+1),structureBlockId:b.id}));
   check(clauses.length<=600&&blocks.map(b=>b.text).join('\n\n').length<=180000,'STRUCTURE_OUTPUT_LIMIT','Подготовленная редакция превышает 600 пунктов или 180 000 символов. Сократите явно выбранный набор; текст не обрезался.');
-  return {id,name:(document.name||'Договор').replace(/\.[^.]+$/,'').slice(0,150)+' — выбранная структура',type:'structured',createdAt:new Date().toISOString(),sourceBlocks:blocks,clauses,text:blocks.map(b=>b.text).join('\n\n'),warnings:[...(document.warnings||[]),...analysis.warnings,'Подготовленная редакция содержит только явно выбранный исходный текст. Языковая эквивалентность и юридическое согласование не установлены.'],provenance:{kind:'selected-source-structure',parentDocumentId:document.id,sourceSha256:analysis.source.sha256,analysisSha256:analysis.analysisSha256,selection:copy(selection),acceptedLinks:copy(acceptedLinks),excludedSegments:analysis.segments.filter(s=>excluded.has(s.id)).map(s=>({id:s.id,sourceSpans:copy(s.sourceSpans),text:s.text})),joins,outputSeparators:blocks.slice(1).map((block,i)=>({afterBlockId:blocks[i].id,beforeBlockId:block.id,separator:'\n\n'})),structureReview:{status:'model_draft',segments:analysis.segments.map(({text,...segment})=>copy(segment)),links:copy(analysis.links),unresolved:copy(analysis.unresolved),coverage:copy(analysis.coverage)},semanticCompletenessEstablished:false}};
+  return {id,name:(document.name||'Договор').replace(/\.[^.]+$/,'').slice(0,150)+' — выбранная структура',type:'structured',createdAt:new Date().toISOString(),...retainedSourceArtifacts(artifactState),sourceBlocks:blocks,clauses,text:blocks.map(b=>b.text).join('\n\n'),warnings:[...(document.warnings||[]),...analysis.warnings,'Подготовленная редакция содержит только явно выбранный исходный текст. Языковая эквивалентность и юридическое согласование не установлены.'],provenance:{kind:'selected-source-structure',parentDocumentId:document.id,sourceSha256:analysis.source.sha256,analysisSha256:analysis.analysisSha256,selection:copy(selection),acceptedLinks:copy(acceptedLinks),excludedSegments:analysis.segments.filter(s=>excluded.has(s.id)).map(s=>({id:s.id,sourceSpans:copy(s.sourceSpans),text:s.text})),joins,outputSeparators:blocks.slice(1).map((block,i)=>({afterBlockId:blocks[i].id,beforeBlockId:block.id,separator:'\n\n'})),structureReview:{status:'model_draft',segments:analysis.segments.map(({text,...segment})=>copy(segment)),links:copy(analysis.links),unresolved:copy(analysis.unresolved),coverage:copy(analysis.coverage)},semanticCompletenessEstablished:false}};
 }

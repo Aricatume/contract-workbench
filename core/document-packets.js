@@ -1,5 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {parseDecimal} from './legal-rules.js';
+import {sourceArtifactState} from './source-artifacts.js';
 
 const field=(key,label,en,group,maxLength=500)=>({key,label,en,group,maxLength});
 export const packetSchema={version:1,maxRows:30,
@@ -33,7 +34,7 @@ const containsCompleteNumbers=(text,selection)=>{
  return false;
 };
 const initialInput=()=>({fields:emptyFields(packetSchema.fields),items:[],packages:[]});
-export const packetSourceHash=document=>hash({id:document.id,name:document.name,clauses:document.clauses});
+export const packetSourceHash=document=>{const state=sourceArtifactState(document);return hash({id:document.id,name:document.name,clauses:document.clauses,...(state?{sourceArtifactManifest:state.manifest}:{})});};
 export function createPacket(document){
  const now=new Date().toISOString();return {id:randomUUID(),schemaVersion:1,version:0,source:{documentId:document.id,name:document.name,sha256:packetSourceHash(document),document:structuredClone(document)},...initialInput(),history:[],createdAt:now,updatedAt:now};
 }

@@ -1,0 +1,579 @@
+{
+  "schemaVersion": "synthetic-invoice-ground-truth/1",
+  "fixtureId": "03-merged-multiline-blank",
+  "synthetic": true,
+  "documentClass": "invoice",
+  "legalContractStatus": "not_assessed",
+  "pageCount": 1,
+  "pageDimensionsPoints": [
+    595.2756,
+    841.8898
+  ],
+  "tables": [
+    {
+      "id": "table-1",
+      "page": 1,
+      "rowCount": 6,
+      "columnCount": 6,
+      "bbox": [
+        40,
+        191.8898,
+        555,
+        403.8898
+      ],
+      "coordinateSystem": "points_top_left",
+      "cells": [
+        {
+          "row": 1,
+          "column": 1,
+          "rowSpan": 2,
+          "columnSpan": 1,
+          "text": "Line",
+          "role": "header",
+          "itemId": null,
+          "field": null,
+          "id": "table-1-r1-c1",
+          "page": 1,
+          "bbox": [
+            40,
+            191.8898,
+            72,
+            259.8898
+          ]
+        },
+        {
+          "row": 1,
+          "column": 2,
+          "rowSpan": 2,
+          "columnSpan": 1,
+          "text": "Goods / description",
+          "role": "header",
+          "itemId": null,
+          "field": null,
+          "id": "table-1-r1-c2",
+          "page": 1,
+          "bbox": [
+            72,
+            191.8898,
+            282,
+            259.8898
+          ]
+        },
+        {
+          "row": 1,
+          "column": 3,
+          "rowSpan": 1,
+          "columnSpan": 2,
+          "text": "Quantity",
+          "role": "header",
+          "itemId": null,
+          "field": null,
+          "id": "table-1-r1-c3",
+          "page": 1,
+          "bbox": [
+            282,
+            191.8898,
+            370,
+            221.8898
+          ]
+        },
+        {
+          "row": 1,
+          "column": 5,
+          "rowSpan": 1,
+          "columnSpan": 2,
+          "text": "Price and value - USD",
+          "role": "header",
+          "itemId": null,
+          "field": null,
+          "id": "table-1-r1-c5",
+          "page": 1,
+          "bbox": [
+            370,
+            191.8898,
+            555,
+            221.8898
+          ]
+        },
+        {
+          "row": 2,
+          "column": 3,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "Qty",
+          "role": "header",
+          "itemId": null,
+          "field": null,
+          "id": "table-1-r2-c3",
+          "page": 1,
+          "bbox": [
+            282,
+            221.8898,
+            330,
+            259.8898
+          ]
+        },
+        {
+          "row": 2,
+          "column": 4,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "Unit",
+          "role": "header",
+          "itemId": null,
+          "field": null,
+          "id": "table-1-r2-c4",
+          "page": 1,
+          "bbox": [
+            330,
+            221.8898,
+            370,
+            259.8898
+          ]
+        },
+        {
+          "row": 2,
+          "column": 5,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "Per unit\nUSD",
+          "role": "header",
+          "itemId": null,
+          "field": null,
+          "id": "table-1-r2-c5",
+          "page": 1,
+          "bbox": [
+            370,
+            221.8898,
+            465,
+            259.8898
+          ]
+        },
+        {
+          "row": 2,
+          "column": 6,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "Line amount\nUSD",
+          "role": "header",
+          "itemId": null,
+          "field": null,
+          "id": "table-1-r2-c6",
+          "page": 1,
+          "bbox": [
+            465,
+            221.8898,
+            555,
+            259.8898
+          ]
+        },
+        {
+          "row": 3,
+          "column": 1,
+          "rowSpan": 2,
+          "columnSpan": 1,
+          "text": "1",
+          "role": "data",
+          "itemId": "item-a",
+          "field": "lineNumber",
+          "id": "table-1-r3-c1",
+          "page": 1,
+          "bbox": [
+            40,
+            259.8898,
+            72,
+            331.8898
+          ]
+        },
+        {
+          "row": 3,
+          "column": 3,
+          "rowSpan": 2,
+          "columnSpan": 1,
+          "text": "10",
+          "role": "data",
+          "itemId": "item-a",
+          "field": "quantity",
+          "id": "table-1-r3-c3",
+          "page": 1,
+          "bbox": [
+            282,
+            259.8898,
+            330,
+            331.8898
+          ]
+        },
+        {
+          "row": 3,
+          "column": 4,
+          "rowSpan": 2,
+          "columnSpan": 1,
+          "text": "pcs",
+          "role": "data",
+          "itemId": "item-a",
+          "field": "unit",
+          "id": "table-1-r3-c4",
+          "page": 1,
+          "bbox": [
+            330,
+            259.8898,
+            370,
+            331.8898
+          ]
+        },
+        {
+          "row": 3,
+          "column": 5,
+          "rowSpan": 2,
+          "columnSpan": 1,
+          "text": "12.50",
+          "role": "data",
+          "itemId": "item-a",
+          "field": "unitPrice",
+          "id": "table-1-r3-c5",
+          "page": 1,
+          "bbox": [
+            370,
+            259.8898,
+            465,
+            331.8898
+          ]
+        },
+        {
+          "row": 3,
+          "column": 6,
+          "rowSpan": 2,
+          "columnSpan": 1,
+          "text": "125.00",
+          "role": "data",
+          "itemId": "item-a",
+          "field": "amount",
+          "id": "table-1-r3-c6",
+          "page": 1,
+          "bbox": [
+            465,
+            259.8898,
+            555,
+            331.8898
+          ]
+        },
+        {
+          "row": 3,
+          "column": 2,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "V-101 - Steel valve\nBody: stainless steel",
+          "role": "data",
+          "itemId": "item-a",
+          "field": "description",
+          "id": "table-1-r3-c2",
+          "page": 1,
+          "bbox": [
+            72,
+            259.8898,
+            282,
+            301.8898
+          ]
+        },
+        {
+          "row": 4,
+          "column": 2,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "Continuation: size DN15",
+          "role": "data",
+          "itemId": "item-a",
+          "field": "description",
+          "id": "table-1-r4-c2",
+          "page": 1,
+          "bbox": [
+            72,
+            301.8898,
+            282,
+            331.8898
+          ]
+        },
+        {
+          "row": 5,
+          "column": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "2",
+          "role": "data",
+          "itemId": "item-b",
+          "field": "lineNumber",
+          "id": "table-1-r5-c1",
+          "page": 1,
+          "bbox": [
+            40,
+            331.8898,
+            72,
+            367.8898
+          ]
+        },
+        {
+          "row": 5,
+          "column": 2,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "S-202 - Rubber seal kit",
+          "role": "data",
+          "itemId": "item-b",
+          "field": "description",
+          "id": "table-1-r5-c2",
+          "page": 1,
+          "bbox": [
+            72,
+            331.8898,
+            282,
+            367.8898
+          ]
+        },
+        {
+          "row": 5,
+          "column": 3,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "5",
+          "role": "data",
+          "itemId": "item-b",
+          "field": "quantity",
+          "id": "table-1-r5-c3",
+          "page": 1,
+          "bbox": [
+            282,
+            331.8898,
+            330,
+            367.8898
+          ]
+        },
+        {
+          "row": 5,
+          "column": 4,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "",
+          "role": "data",
+          "itemId": "item-b",
+          "field": "unit",
+          "id": "table-1-r5-c4",
+          "page": 1,
+          "bbox": [
+            330,
+            331.8898,
+            370,
+            367.8898
+          ]
+        },
+        {
+          "row": 5,
+          "column": 5,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "25.00",
+          "role": "data",
+          "itemId": "item-b",
+          "field": "unitPrice",
+          "id": "table-1-r5-c5",
+          "page": 1,
+          "bbox": [
+            370,
+            331.8898,
+            465,
+            367.8898
+          ]
+        },
+        {
+          "row": 5,
+          "column": 6,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "125.00",
+          "role": "data",
+          "itemId": "item-b",
+          "field": "amount",
+          "id": "table-1-r5-c6",
+          "page": 1,
+          "bbox": [
+            465,
+            331.8898,
+            555,
+            367.8898
+          ]
+        },
+        {
+          "row": 6,
+          "column": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "3",
+          "role": "data",
+          "itemId": "item-c",
+          "field": "lineNumber",
+          "id": "table-1-r6-c1",
+          "page": 1,
+          "bbox": [
+            40,
+            367.8898,
+            72,
+            403.8898
+          ]
+        },
+        {
+          "row": 6,
+          "column": 2,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "B-303 - Stainless bolt",
+          "role": "data",
+          "itemId": "item-c",
+          "field": "description",
+          "id": "table-1-r6-c2",
+          "page": 1,
+          "bbox": [
+            72,
+            367.8898,
+            282,
+            403.8898
+          ]
+        },
+        {
+          "row": 6,
+          "column": 3,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "8",
+          "role": "data",
+          "itemId": "item-c",
+          "field": "quantity",
+          "id": "table-1-r6-c3",
+          "page": 1,
+          "bbox": [
+            282,
+            367.8898,
+            330,
+            403.8898
+          ]
+        },
+        {
+          "row": 6,
+          "column": 4,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "pcs",
+          "role": "data",
+          "itemId": "item-c",
+          "field": "unit",
+          "id": "table-1-r6-c4",
+          "page": 1,
+          "bbox": [
+            330,
+            367.8898,
+            370,
+            403.8898
+          ]
+        },
+        {
+          "row": 6,
+          "column": 5,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "3.75",
+          "role": "data",
+          "itemId": "item-c",
+          "field": "unitPrice",
+          "id": "table-1-r6-c5",
+          "page": 1,
+          "bbox": [
+            370,
+            367.8898,
+            465,
+            403.8898
+          ]
+        },
+        {
+          "row": 6,
+          "column": 6,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "text": "30.00",
+          "role": "data",
+          "itemId": "item-c",
+          "field": "amount",
+          "id": "table-1-r6-c6",
+          "page": 1,
+          "bbox": [
+            465,
+            367.8898,
+            555,
+            403.8898
+          ]
+        }
+      ],
+      "textPaintOrder": "row-major"
+    }
+  ],
+  "expectedLogicalItems": [
+    {
+      "id": "item-a",
+      "sku": "V-101",
+      "description": "Steel valve\nBody: stainless steel\nContinuation: size DN15",
+      "quantity": "10",
+      "unit": "pcs",
+      "unitPrice": "12.50",
+      "amount": "125.00",
+      "currency": "USD"
+    },
+    {
+      "id": "item-b",
+      "sku": "S-202",
+      "description": "Rubber seal kit",
+      "quantity": "5",
+      "unit": null,
+      "unitPrice": "25.00",
+      "amount": "125.00",
+      "currency": "USD"
+    },
+    {
+      "id": "item-c",
+      "sku": "B-303",
+      "description": "Stainless bolt",
+      "quantity": "8",
+      "unit": "pcs",
+      "unitPrice": "3.75",
+      "amount": "30.00",
+      "currency": "USD"
+    }
+  ],
+  "declaredTotals": {
+    "amountDue": {
+      "raw": "USD 280.00",
+      "amount": "280.00",
+      "currency": "USD"
+    },
+    "tax": null,
+    "freight": null
+  },
+  "arithmeticControlOnly": {
+    "lineProducts": [
+      "125.00",
+      "125.00",
+      "30.00"
+    ],
+    "sum": "280.00",
+    "currency": "USD",
+    "notAnExtractorAcceptance": true
+  },
+  "notes": [
+    "The item-a description spans physical rows 3 and 4; do not duplicate its quantity or amount.",
+    "Item-b unit is deliberately blank and unknown."
+  ],
+  "extractionAcceptance": "not_run",
+  "visualAcceptance": "requires_manual_PNG_inspection",
+  "pdfSha256": "8edab19808902e4ff446b6680c21fbd880691591dca5d2e960c247fb68404a1b",
+  "pdfBytes": 2709,
+  "pdfFile": "output/ingestion/fixtures/03-merged-multiline-blank.pdf",
+  "extractableTextCharacters": [
+    705
+  ]
+}

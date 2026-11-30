@@ -3,6 +3,7 @@
 import {validateTranslationReview} from './translation-review.js';
 import {validatePacket,packetSourceHash} from './document-packets.js';
 import {validateNegotiationRows} from './negotiation-revisions.js';
+import {sourceArtifactState} from './source-artifacts.js';
 
 const MAX_BYTES=64*1024*1024;
 const taskNames=new Set(['translate','risks','suggest','edit','compare','merge','compliance','codes']);
@@ -59,6 +60,7 @@ function validateDocument(document){
     }
     if(sourceChars>180000)fail('Исходные элементы документа превышают предел размера.');
   }
+  sourceArtifactState(document);
   return chars;
 }
 

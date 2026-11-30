@@ -1,5 +1,6 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { applyEditProposal } from './text-patches.js';
+import {revisionSourceArtifacts} from './source-artifacts.js';
 
 const keyOf = ref => JSON.stringify([ref.documentId, ref.clauseId]);
 const fail = message => { throw new Error(message); };
@@ -92,12 +93,13 @@ export function deriveNegotiationRevision(job, acceptedResultIds, textOverrides 
   const { base, baseRows, additions, sources } = validateNegotiationRows(job, { requireComplete: true });
   if (!Array.isArray(acceptedResultIds) || new Set(acceptedResultIds).size !== acceptedResultIds.length || acceptedResultIds.some(id => typeof id !== 'string' || !job.results.some(row => row.id === id))) fail('Выберите существующие предложения этой редакции.');
   if (!textOverrides || typeof textOverrides !== 'object' || Array.isArray(textOverrides) || Object.entries(textOverrides).some(([id, text]) => !acceptedResultIds.includes(id) || typeof text !== 'string' || text.length > 20000 || text.includes('\0'))) fail('Исправленный текст должен относиться к выбранному предложению и содержать не более 20 000 символов.');
-  const accepted = new Set(acceptedResultIds), clauses = [], decisions = [];
+  const accepted = new Set(acceptedResultIds), clauses = [], decisions = [], clauseParents=[];
   const choose = (row, source, addition = false) => {
     const chosen = accepted.has(row.id);
     const text = chosen ? (textOverrides[row.id] ?? row.proposedText) : (addition ? '' : source.text);
     decisions.push({ resultId: row.id, sourceDocumentId: row.documentId, sourceClauseId: row.clauseId, kind: row.negotiation.kind, accepted: chosen, originalText: source.text, proposedText: row.proposedText, selectedText: text, operatorEdited: Object.hasOwn(textOverrides, row.id) && textOverrides[row.id] !== row.proposedText, sourceRefs: row.negotiation.sourceRefs.map(ref => ({ ...ref })), changes: structuredClone(row.changes), tradeoff: row.negotiation.tradeoff, missingFacts: [...row.missingFacts], unresolved: [...row.negotiation.unresolved], ...(row.negotiation.contextFindings ? { contextFindings: structuredClone(row.negotiation.contextFindings) } : {}) });
     if (!text.trim()) return;
+    clauseParents.push({documentId:row.documentId,clauseId:source.id});
     if (!addition && text === source.text) { clauses.push({ ...source }); return; }
     const { table, sourceText, ...clean } = source;
     clauses.push({ ...clean, ...(addition ? { id: `added-${randomUUID()}` } : {}), text, sourceDocumentId: row.documentId, sourceClauseId: source.id });
@@ -105,8 +107,9 @@ export function deriveNegotiationRevision(job, acceptedResultIds, textOverrides 
   for (const clause of base.clauses) choose(baseRows.get(clause.id), clause);
   for (const row of additions) choose(row, sources.get(keyOf(row)).clause, true);
   if (!clauses.length || clauses.length > 600 || clauses.reduce((sum, clause) => sum + clause.text.length, 0) > 180000) fail('Новая редакция пуста или превышает размер договора.');
+  const artifactData=revisionSourceArtifacts(job.documents,clauses,clauseParents,'negotiation-revision');
   return {
-    id: randomUUID(), name: base.name.replace(/\.[^.]+$/, '').slice(0, 150) + ' — переговорная редакция', clauses,
+    id: randomUUID(), name: base.name.replace(/\.[^.]+$/, '').slice(0, 150) + ' — переговорная редакция', ...artifactData,
     warnings: ['Рабочая редакция собрана по вашему выбору. Принятие условий другой стороной не установлено.', ...(additions.some(row => accepted.has(row.id)) ? ['Выбранные дополнительные пункты помещены в конец. Сверьте их место, нумерацию и перекрёстные ссылки перед использованием.'] : []), ...(decisions.some(decision => decision.accepted && (decision.unresolved.length || decision.missingFacts.length)) ? ['В выбранных предложениях остались вопросы для согласования. Они сохранены в истории редакции.'] : []), ...(base.warnings || [])],
     provenance: { kind: 'selected-negotiation-revision', parentDocumentId: base.id, parentDocumentIds: job.documents.map(document => document.id), parentJobId: job.id, parentJobStatus: job.status, createdAt: new Date().toISOString(), acceptedResultIds: [...accepted], decisions, ...(job.results[0]?.negotiation.contextSourcePositions ? { contextScope: 'full_documents', contextSourcePositions: structuredClone(job.results[0].negotiation.contextSourcePositions) } : {}) }
   };

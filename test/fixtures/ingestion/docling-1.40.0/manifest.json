@@ -1,0 +1,269 @@
+{
+  "scope": "Synthetic generated invoices only. Exact responses from local Docling; extraction defects intentionally retained.",
+  "capturedAt": "2026-11-30",
+  "versions": {
+    "serve": "1.40.0",
+    "docling": "2.154.0",
+    "core": "2.108.0"
+  },
+  "entries": [
+    {
+      "id": "01-ordinary-invoice",
+      "file": "01-ordinary-invoice.json",
+      "responseSha256": "d647141836af00eeedc4f7f76d4deaf8bdad2ed12c0dd7def6309c6055199010",
+      "request": {
+        "filename": "01-ordinary-invoice.pdf",
+        "bytes": 2543,
+        "sha256": "602218942d1628b325710075f1f56611e1b7a40313ffc4ce52bc2b5044c3a3f1",
+        "options": {
+          "target_type": "inbody",
+          "to_formats": "json",
+          "image_export_mode": "placeholder",
+          "pipeline": "standard",
+          "do_ocr": "false",
+          "force_ocr": "false",
+          "do_table_structure": "true",
+          "table_mode": "accurate",
+          "table_cell_matching": "true",
+          "include_images": "false",
+          "include_page_images": "false",
+          "document_timeout": "300",
+          "abort_on_error": "true"
+        },
+        "scope": "Synthetic invoice; no user contract"
+      },
+      "scoring": {
+        "fixtureId": "01-ordinary-invoice",
+        "classification": "PASS",
+        "physicalTablesStatus": "PASS",
+        "summary": {
+          "expectedCells": 24,
+          "matchedCells": 24,
+          "exactTextCells": 22,
+          "layoutWhitespaceOnlyCells": 2,
+          "issues": 0,
+          "geometryWarnings": 0,
+          "unsupported": 0
+        },
+        "printedTotalStatus": "PASS",
+        "semanticItemJoining": "NOT_REQUIRED_FOR_SINGLE_PHYSICAL_ROW",
+        "gridOnlyExpectedBlankCells": 0
+      }
+    },
+    {
+      "id": "02-column-major-identical",
+      "file": "02-column-major-identical.json",
+      "responseSha256": "2ac761080ee807c09d346419fee90a057f5b37b31fb61ad35ea3a1f0c5e5fa4f",
+      "request": {
+        "filename": "02-column-major-identical.pdf",
+        "bytes": 2539,
+        "sha256": "b4cda516704ddad6fcc6f675db4afa09bbdfc63563f534a898cbd2ba3556b0eb",
+        "options": {
+          "target_type": "inbody",
+          "to_formats": "json",
+          "image_export_mode": "placeholder",
+          "pipeline": "standard",
+          "do_ocr": "false",
+          "force_ocr": "false",
+          "do_table_structure": "true",
+          "table_mode": "accurate",
+          "table_cell_matching": "true",
+          "include_images": "false",
+          "include_page_images": "false",
+          "document_timeout": "300",
+          "abort_on_error": "true"
+        },
+        "scope": "Synthetic invoice; no user contract"
+      },
+      "scoring": {
+        "fixtureId": "02-column-major-identical",
+        "classification": "PASS",
+        "physicalTablesStatus": "PASS",
+        "summary": {
+          "expectedCells": 24,
+          "matchedCells": 24,
+          "exactTextCells": 22,
+          "layoutWhitespaceOnlyCells": 2,
+          "issues": 0,
+          "geometryWarnings": 0,
+          "unsupported": 0
+        },
+        "printedTotalStatus": "PASS",
+        "semanticItemJoining": "NOT_REQUIRED_FOR_SINGLE_PHYSICAL_ROW",
+        "gridOnlyExpectedBlankCells": 0
+      }
+    },
+    {
+      "id": "03-merged-multiline-blank",
+      "file": "03-merged-multiline-blank.json",
+      "responseSha256": "a56d579d307c095d97899829d535a9811506075a762a382c751696f829e5c6f1",
+      "request": {
+        "filename": "03-merged-multiline-blank.pdf",
+        "bytes": 2709,
+        "sha256": "8edab19808902e4ff446b6680c21fbd880691591dca5d2e960c247fb68404a1b",
+        "options": {
+          "target_type": "inbody",
+          "to_formats": "json",
+          "image_export_mode": "placeholder",
+          "pipeline": "standard",
+          "do_ocr": "false",
+          "force_ocr": "false",
+          "do_table_structure": "true",
+          "table_mode": "accurate",
+          "table_cell_matching": "true",
+          "include_images": "false",
+          "include_page_images": "false",
+          "document_timeout": "300",
+          "abort_on_error": "true"
+        },
+        "scope": "Synthetic invoice; no user contract"
+      },
+      "scoring": {
+        "fixtureId": "03-merged-multiline-blank",
+        "classification": "FAIL",
+        "physicalTablesStatus": "FAIL",
+        "summary": {
+          "expectedCells": 27,
+          "matchedCells": 27,
+          "exactTextCells": 24,
+          "layoutWhitespaceOnlyCells": 3,
+          "issues": 7,
+          "geometryWarnings": 0,
+          "unsupported": 0
+        },
+        "printedTotalStatus": "PASS",
+        "semanticItemJoining": "NOT_ASSESSED",
+        "gridOnlyExpectedBlankCells": 1
+      }
+    },
+    {
+      "id": "04-two-page-continued-row",
+      "file": "04-two-page-continued-row.json",
+      "responseSha256": "56ddd5a3fb12cae0f0c4cd1957a07e4870f4fefc509b58e7e689f664c289c43a",
+      "request": {
+        "filename": "04-two-page-continued-row.pdf",
+        "bytes": 3929,
+        "sha256": "24119e424a504753a7316714973aeb5ea508b7ddb7f25bafcb58199eae5b34e9",
+        "options": {
+          "target_type": "inbody",
+          "to_formats": "json",
+          "image_export_mode": "placeholder",
+          "pipeline": "standard",
+          "do_ocr": "false",
+          "force_ocr": "false",
+          "do_table_structure": "true",
+          "table_mode": "accurate",
+          "table_cell_matching": "true",
+          "include_images": "false",
+          "include_page_images": "false",
+          "document_timeout": "300",
+          "abort_on_error": "true"
+        },
+        "scope": "Synthetic invoice; no user contract"
+      },
+      "scoring": {
+        "fixtureId": "04-two-page-continued-row",
+        "classification": "PARTIAL",
+        "physicalTablesStatus": "PASS",
+        "summary": {
+          "expectedCells": 36,
+          "matchedCells": 36,
+          "exactTextCells": 30,
+          "layoutWhitespaceOnlyCells": 6,
+          "issues": 0,
+          "geometryWarnings": 0,
+          "unsupported": 0
+        },
+        "printedTotalStatus": "PASS",
+        "semanticItemJoining": "NOT_ASSESSED",
+        "gridOnlyExpectedBlankCells": 5
+      }
+    },
+    {
+      "id": "05-image-only-scan",
+      "file": "05-image-only-scan.json",
+      "responseSha256": "40e5f0d350d0a23a7bea432351f2c6198da68d80e23a12a2a954a3502bf5a6fd",
+      "request": {
+        "filename": "05-image-only-scan.pdf",
+        "bytes": 74969,
+        "sha256": "8387ebc8ad2468c6fbe960ae1f56697707f97ea3bfd95c651e4f47183569b96f",
+        "options": {
+          "target_type": "inbody",
+          "to_formats": "json",
+          "image_export_mode": "placeholder",
+          "pipeline": "standard",
+          "do_ocr": "true",
+          "force_ocr": "false",
+          "do_table_structure": "true",
+          "table_mode": "accurate",
+          "table_cell_matching": "true",
+          "include_images": "false",
+          "include_page_images": "false",
+          "document_timeout": "300",
+          "abort_on_error": "true"
+        },
+        "scope": "Synthetic invoice; no user contract"
+      },
+      "scoring": {
+        "fixtureId": "05-image-only-scan",
+        "classification": "PARTIAL",
+        "physicalTablesStatus": "PASS",
+        "summary": {
+          "expectedCells": 24,
+          "matchedCells": 24,
+          "exactTextCells": 22,
+          "layoutWhitespaceOnlyCells": 2,
+          "issues": 0,
+          "geometryWarnings": 0,
+          "unsupported": 0
+        },
+        "printedTotalStatus": "PARTIAL",
+        "semanticItemJoining": "NOT_REQUIRED_FOR_SINGLE_PHYSICAL_ROW",
+        "gridOnlyExpectedBlankCells": 0
+      }
+    },
+    {
+      "id": "06-ru-en-zh-invoice",
+      "file": "06-ru-en-zh-invoice.json",
+      "responseSha256": "3381f30d8e0c44505915e00d5c812cc3f5a654c5331f8754b0cb2e4549bff67a",
+      "request": {
+        "filename": "06-ru-en-zh-invoice.pdf",
+        "bytes": 42667,
+        "sha256": "e632723fda9565f47c0e8a12a893ed24473170ea8eadc8e5aa9e203fdf74e27f",
+        "options": {
+          "target_type": "inbody",
+          "to_formats": "json",
+          "image_export_mode": "placeholder",
+          "pipeline": "standard",
+          "do_ocr": "false",
+          "force_ocr": "false",
+          "do_table_structure": "true",
+          "table_mode": "accurate",
+          "table_cell_matching": "true",
+          "include_images": "false",
+          "include_page_images": "false",
+          "document_timeout": "300",
+          "abort_on_error": "true"
+        },
+        "scope": "Synthetic invoice; no user contract"
+      },
+      "scoring": {
+        "fixtureId": "06-ru-en-zh-invoice",
+        "classification": "PASS",
+        "physicalTablesStatus": "PASS",
+        "summary": {
+          "expectedCells": 24,
+          "matchedCells": 24,
+          "exactTextCells": 17,
+          "layoutWhitespaceOnlyCells": 7,
+          "issues": 0,
+          "geometryWarnings": 0,
+          "unsupported": 0
+        },
+        "printedTotalStatus": "PASS",
+        "semanticItemJoining": "NOT_REQUIRED_FOR_SINGLE_PHYSICAL_ROW",
+        "gridOnlyExpectedBlankCells": 0
+      }
+    }
+  ]
+}

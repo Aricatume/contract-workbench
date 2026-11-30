@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { deriveNegotiationRevision } from './negotiation-revisions.js';
+import {revisionSourceArtifacts} from './source-artifacts.js';
 
 /** Assemble a new source using explicit choices; never mix review prose into contract text. */
 export function deriveRevision(job, acceptedResultIds, textOverrides = {}, options = {}) {
@@ -35,7 +36,8 @@ export function deriveRevision(job, acceptedResultIds, textOverrides = {}, optio
     return [{...clause,text,sourceClauseId:c.id}];
   });
   if (!clauses.length || clauses.reduce((n,c)=>n+c.text.length,0)>180000) throw new Error('Редакция пуста или слишком велика.');
-  return { id: randomUUID(), name: original.name.replace(/\.[^.]+$/, '').slice(0,150) + ' — редакция с правками', clauses,
+  const artifactData=revisionSourceArtifacts([original],clauses,clauses.map(c=>({documentId:original.id,clauseId:c.id})),'edit-revision');
+  return { id: randomUUID(), name: original.name.replace(/\.[^.]+$/, '').slice(0,150) + ' — редакция с правками', ...artifactData,
     warnings: [...(unprocessedClauseIds.length?[`Модель не обработала ${unprocessedClauseIds.length} пункта. Для них использован исходный текст с выбранными исправлениями.`]:[]), 'Рабочая редакция с выбранными правками. Невыбранные предложения не включены; согласование со второй стороной не установлено.', ...(original.warnings || [])],
     provenance: { kind: 'selected-edit-revision', parentDocumentId: original.id, parentJobId: job.id, parentJobStatus: job.status, unprocessedClauseIds, createdAt: new Date().toISOString(), acceptedResultIds: [...accepted], decisions }
   };
