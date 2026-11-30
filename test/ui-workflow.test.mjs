@@ -106,6 +106,13 @@ test('project preview and cancellation leave current source, saved results and p
   h.cancelProjectImport();assert.equal(h.state.pendingProject,null);assert.equal(h.state.documents[0].id,'A');assert.equal(h.saved.length,0);
 });
 
+test('project preview distinguishes a partial language row from a fully translated fragment',async()=>{
+ const h=harness(),job=legacyInterrupted(),workspace={documents:job.documents,jobs:[job],packets:[]};
+ const preview=async()=>{const text=JSON.stringify(createProject(workspace));await h.previewProjectFile({name:'synthetic-partial.json',size:Buffer.byteLength(text),text:async()=>text});return h.nodes.get('#project-import-summary').children.map(node=>node.textContent).join('\n');};
+ let text=await preview();assert.match(text,/Строк результатов: 1 · языковых версий: 1/);assert.match(text,/Полностью переведено фрагментов: 0 из 1/);assert.doesNotMatch(text,/Готовых пунктов/);assert.equal(h.calls.length,0);
+ h.cancelProjectImport();job.results[0].translations.push({language:'zh',text:'中文示例'});text=await preview();assert.match(text,/Строк результатов: 1 · языковых версий: 2/);assert.match(text,/Полностью переведено фрагментов: 1 из 1/);assert.equal(h.state.jobs.length,0);
+});
+
 test('project replacement keeps visible source until write resolves, then clears old drafts without a model call',async()=>{
   let release;const h=harness({save:()=>new Promise(resolve=>{release=resolve;})});h.state.documents=[doc('A')];h.state.primaryId='A';h.draftFor().dealFacts.amount='1000';h.state.apiKey='memory-secret';
   h.state.pendingProject=parseProject(JSON.stringify(createProject({documents:[doc('B')],jobs:[],packets:[]})));
@@ -414,9 +421,12 @@ const controlledSourceReply=(_settings,messages)=>JSON.parse(messages.at(-1).con
 
 test('continuation uses the saved source/request, reuses ready English and requests only missing Chinese',async()=>{
  const h=harness({execute:runCoreJob,transport:controlledSourceReply}),job=legacyInterrupted(),before=JSON.stringify(job);readyContinuation(h,job);
+ h.restoreJob(job.id);assert.match(h.nodes.get('#history-note').textContent,/Для продолжения нужно явно выбрать/);
+ h.state.primaryId='unrelated-B';h.state.languages=['de',''];
  h.renderTranslationContinuation();assert.match(h.nodes.get('#continuation-summary').textContent,/1 из 2; осталось 1/);
  await h.prepareContinuation();assert.equal(h.calls.length,1);assert.equal(h.state.jobs.length,2);const next=h.state.jobs[1];
  assert.equal(next.status,'completed');assert.notEqual(next.id,job.id);assert.equal(next.translationContinuation.parentJobId,job.id);assert.equal(next.request.instructions,'Original saved instructions');assert.deepEqual(JSON.parse(JSON.stringify(next.request.targetLanguages)),['en','zh']);assert.equal(next.documents[0].id,'original-A');assert.equal(next.results[0].translations[0].text,'1. Existing English answer');assert.equal(next.results[0].translations.length,2);assert.equal(next.translationCheckpoint.entries.length,2);assert.equal(next.progress.completedPairs,2);assert.equal(JSON.stringify(job),before);assert.equal(h.state.documents[0].id,'unrelated-B');
+ assert.doesNotMatch(h.nodes.get('#history-note').textContent,/Для продолжения нужно явно выбрать/);assert.match(h.nodes.get('#history-note').textContent,/отдельная обработка продолжения/);
 });
 
 test('legacy reuse needs explicit choice; mismatched connection cannot create or execute a continuation',async()=>{
