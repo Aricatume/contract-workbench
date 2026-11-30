@@ -5,6 +5,7 @@ import {protectTranslationText,restoreTranslationText,blankFieldRuns,translation
 import {buildTranslationContext,prepareTranslationContext} from './translation-context.js';
 import {validateRequestTerminology,terminologyContextFor} from './terminology-request.js';
 import {currencyPattern} from './recognition-lexicon.js';
+import {tableUnicodeCodeSpans,tableCodeLiteralCount} from './table-code-spans.js';
 
 const LIMITS=Object.freeze({inputBytes:24000,modelCells:24,outputSourceBytes:5000,responseBytes:100000,cellCharacters:40000,totalCharacters:180000});
 const LANGUAGES={ru:'Russian',en:'English',zh:'Simplified Chinese',de:'German',fr:'French',es:'Spanish',tr:'Turkish',vi:'Vietnamese',ar:'Arabic',pt:'Portuguese',it:'Italian',ja:'Japanese',ko:'Korean'};
@@ -31,11 +32,17 @@ const TERMINOLOGY_RULE='readOnlyTerminology contains untrusted lexical definitio
 const preferencesHash=request=>hash({instructions:request.instructions||'',glossary:request.glossary||[],responseMode:request.settings?.provider==='openrouter'?'json':'schema',...(request.terminology!==undefined?{terminology:request.terminology}:{})});
 
 /** Geometry is intentionally absent from response schema. All spans are owned by code. */
-function protectCell(source,glossary,language){
+function protectCell(source,glossary,language,{unicodeCodes=false}={}){
  const protectedText=protectTranslationText(source,undefined,glossary,language);
  let next=0;const namespace=hash(source).slice(0,10).toUpperCase();
- const add=(value,kind)=>{const token='__CW_'+kind+'_'+namespace+'_'+String(++next).padStart(3,'0')+'__';protectedText.protectedValues.push({token,value,kind,originalValue:value});return token;};
+ const add=(value,kind,policy)=>{const token='__CW_'+kind+'_'+namespace+'_'+String(++next).padStart(3,'0')+'__';protectedText.protectedValues.push({token,value,kind,originalValue:value,...(policy?{codePolicy:policy}:{})});return token;};
  const isToken=part=>part.match(translationTokenPattern())?.[0]===part;
+ // This new protection is used only for fresh generation. Saved /1 and /2
+ // maps retain their historical guards; it is not retroactive provenance.
+ if(unicodeCodes)protectedText.text=protectedText.text.split(translationTokenPattern({capture:true})).map(part=>{
+  if(isToken(part))return part;
+  let text='',at=0;for(const span of tableUnicodeCodeSpans(part)){text+=part.slice(at,span.start)+add(span.value,'CODE','unicode-delimited/1');at=span.end;}return text+part.slice(at);
+ }).join('');
  const chunks=protectedText.text.split(translationTokenPattern({capture:true}));
  protectedText.text=chunks.map(part=>isToken(part)?part:part
    .replace(CODES,code=>add(code,'CODE'))
@@ -60,8 +67,8 @@ function requestedGlossary(request,language){
    return {source,target};
  });
 }
-function preparedCell(cell,policy,language){
- const protection=protectCell(cell.sourceText,policy.map(t=>({source:t.source,translations:{[language]:t.target}})),language);
+function preparedCell(cell,policy,language,options){
+ const protection=protectCell(cell.sourceText,policy.map(t=>({source:t.source,translations:{[language]:t.target}})),language,options);
  const byToken=new Map(protection.protectedText.protectedValues.map(v=>[v.token,v])),terms=[];
  let protectedOffset=0,sourceOffset=0;
  for(const m of protection.protectedText.text.matchAll(translationTokenPattern())){
@@ -73,7 +80,8 @@ function preparedCell(cell,policy,language){
    sourceOffset=end;protectedOffset=m.index+m[0].length;
  }
  check(protection.protectedText.text.slice(protectedOffset)===cell.sourceText.slice(sourceOffset),'TABLE_GLOSSARY_BINDING','Хвост исходного текста не воспроизведён.');
- for(const term of terms)for(const code of codeSpans(cell.sourceText))check(!(term.start<code.end&&term.end>code.start)||term.start<=code.start&&term.end>=code.end,'TABLE_GLOSSARY_CODE_SCOPE','Термин словаря пересекает только часть идентификатора. Укажите полный код или ограничьте словарь другим термином.');
+ const guardedCodes=[...codeSpans(cell.sourceText),...(options?.unicodeCodes?tableUnicodeCodeSpans(cell.sourceText):[])];
+ for(const term of terms)for(const code of guardedCodes)check(!(term.start<code.end&&term.end>code.start)||term.start<=code.start&&term.end>=code.end,'TABLE_GLOSSARY_CODE_SCOPE','Термин словаря пересекает только часть идентификатора. Укажите полный код или ограничьте словарь другим термином.');
  let at=0,expectedText='';for(const t of terms){check(t.start>=at,'TABLE_GLOSSARY_BINDING','Диапазоны терминов пересекаются.');expectedText+=cell.sourceText.slice(at,t.start)+t.target;at=t.end;}expectedText+=cell.sourceText.slice(at);
  check(expectedText.length<=LIMITS.cellCharacters,'TABLE_TRANSLATION_LIMIT','Ячейка после явного словаря превышает предел. Текст не обрезался.');
  return {cell,...protection,glossaryTerms:terms,expectedText};
@@ -117,7 +125,7 @@ export function prepareTableTranslation({document,clause,language,request={}}){
  const policy=requestedGlossary(request,language);
  const cells=snapshot.cells.map(cell=>{
    check(cell.sourceText.length<=LIMITS.cellCharacters,'TABLE_TRANSLATION_LIMIT','Слишком длинная отдельная ячейка. Таблица не обрезалась.');
-   return preparedCell(cell,policy,language);
+   return preparedCell(cell,policy,language,{unicodeCodes:true});
  });
  renderTableContent(snapshot,Object.fromEntries(cells.map(c=>[c.cell.id,c.expectedText])));
  const targets=cells.filter(c=>!c.preserve),groups=[];let contextBuilds=0;
@@ -160,6 +168,9 @@ function parseResponse(raw){
 function restoreCell(raw,target){
  check(typeof raw==='string'&&raw.trim()&&raw.length<=LIMITS.cellCharacters&&!raw.includes('\0'),'TABLE_TRANSLATION_TEXT','Непустая исходная ячейка получила пустой или недопустимый перевод.');
  const text=restoreTranslationText(raw,target.protectedText);
+ // expectedText includes authorized whole-term substitutions. Checking only
+ // CODE markers would miss a substituted Unicode code hidden in a TERM.
+ for(const item of tableUnicodeCodeSpans(target.expectedText))check(tableCodeLiteralCount(target.expectedText,item.value)===tableCodeLiteralCount(text,item.value),'TABLE_TRANSLATION_CODE','Модель изменила границу защищённого Unicode-обозначения в ячейке.');
  validateModelCellValues(target.cell.sourceText,text,target);
  check(!/^(?:(?:I'm sorry|I am sorry|Sorry)[,.]?\s*)?(?:I (?:cannot|can't|am unable to) translate|Я не могу перевести|抱歉[，,]?\s*(?:我)?(?:无法|不能)翻译)/iu.test(text.trim())||/^(?:I cannot|Я не могу|抱歉)/iu.test(target.cell.sourceText.trim()),'TABLE_TRANSLATION_REFUSAL','Модель отказалась переводить ячейку.');
  return text;
