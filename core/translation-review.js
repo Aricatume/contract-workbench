@@ -1,3 +1,4 @@
+import {validateRequestTerminology} from './terminology-request.js';
 import { createHash } from 'node:crypto';
 import { readTableContent, renderTableContent } from './table-content.js';
 import { validateTableTranslation } from './table-translation.js';
@@ -19,8 +20,8 @@ function tableSource(job,result,translation){
   if(!Object.hasOwn(translation,'tableTranslation'))return null;
   const document=job.documents?.find(d=>d.id===result.documentId),clause=document?.clauses.find(c=>c.id===result.clauseId);
   if(!clause||clause.text!==result.source)throw bad('Табличный перевод не соответствует исходному пункту.');
-  validateTableTranslation(document,clause,translation);
-  return {document,clause,snapshot:readTableContent(document,clause)};
+  validateTableTranslation(document,clause,translation,{request:job.request});
+  return {document,clause,request:job.request,snapshot:readTableContent(document,clause)};
 }
 function originals(job) {
   if (job.task !== 'translate' || job.status !== 'completed') throw bad('Операторская редакция доступна только после завершённого перевода.', 409);
@@ -56,7 +57,7 @@ function effectiveTable(original,values){
   const tableTranslation={...map,cells,coverage:{sourceCells:cells.length,translatedCells:cells.filter(c=>c.method==='model').length,preservedCells:cells.filter(c=>c.method==='preserved').length,operatorCells:cells.filter(c=>c.method==='operator').length,complete:true}};
   const text=renderTableContent(original.table.snapshot,Object.fromEntries(tableCells.map(cell=>[cell.cellId,cell.text]))).text;
   if(text.length>MAX_TEXT)throw bad('Табличная редакция превышает 40 000 символов или пуста.');
-  const effective={...original.translation,text,tableTranslation};validateTableTranslation(original.table.document,original.table.clause,effective,{allowOperator:true});return effective;
+  const effective={...original.translation,text,tableTranslation};validateTableTranslation(original.table.document,original.table.clause,effective,{allowOperator:true,request:original.table.request});return effective;
 }
 function normalizeInput(entry,known){
   if(!isObject(entry))throw bad('Нужна правка перевода.');const original=known.get(keyOf(entry));if(!original)throw bad('Правка относится к неизвестному результату или языку.');
@@ -91,6 +92,7 @@ function effectiveMapHash(original,previous){return tableHash(previous?effective
 
 /** Validate structured original results even when no operator review exists. */
 export function validateTableTranslations(job) {
+  validateRequestTerminology(job.request||{});
   for(const result of job.results || []) for(const translation of result.translations || []) {
     if(Object.hasOwn(translation,'tableTranslation')) {
       if(job.task!=='translate')throw bad('Табличный перевод прикреплён к другой задаче.');

@@ -1,0 +1,841 @@
+{
+  "protocol": "translation-quality-rubric/1",
+  "inputId": "heldout-q47-v1",
+  "evaluationUnit": "criterion × target language",
+  "criticalCriteria": [
+    {
+      "id": "C01",
+      "severity": "critical",
+      "sourceLocation": "P1",
+      "expectedFact": "Shipment is prohibited until BOTH specified events have occurred; the actor is the Seller.",
+      "referenceAlternatives": {
+        "ru": [
+          "Продавец отгружает только после письменного согласования спецификаций покупателем и поступления аванса на банковский счёт продавца."
+        ],
+        "zh": [
+          "卖方仅可在买方书面批准规格且预付款到账后发货。"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Either event alone permits shipment.",
+        "Buyer rather than Seller ships.",
+        "Approval is oral or presumed."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "P1",
+          "quote": "shall ship the goods only after both the Buyer's written approval of the specifications and receipt of the advance in the Seller's bank account"
+        }
+      ]
+    },
+    {
+      "id": "C02",
+      "severity": "critical",
+      "sourceLocation": "P1",
+      "expectedFact": "Delivery, not merely shipment, is due within 30 CALENDAR days from the LATER event.",
+      "referenceAlternatives": {
+        "ru": [
+          "Поставка в течение 30 календарных дней после более позднего из двух событий."
+        ],
+        "zh": [
+          "在两项事件中较晚发生的一项之后30个日历日内交付。"
+        ]
+      },
+      "criticalCounterexamples": [
+        "30 business days.",
+        "Clock starts at signature, invoice or earlier event.",
+        "Only dispatch/shipment must occur within the period."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "P1",
+          "quote": "Delivery shall occur within 30 calendar days after the later of those two events"
+        }
+      ]
+    },
+    {
+      "id": "C03",
+      "severity": "critical",
+      "sourceLocation": "P1",
+      "expectedFact": "Only line 04 has the stated delivery-period exception; the general rule remains for other lines.",
+      "referenceAlternatives": {
+        "ru": [
+          "За исключением срока, прямо указанного для позиции 04."
+        ],
+        "zh": [
+          "第04项明确规定的交付期限除外。"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Line04 is excluded from the whole contract or all shipment prerequisites.",
+        "15-day exception applies to all goods."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "P1",
+          "quote": "except for the delivery period expressly stated for line 04"
+        }
+      ]
+    },
+    {
+      "id": "C04",
+      "severity": "critical",
+      "sourceLocation": "P2",
+      "expectedFact": "Buyer pays a 30% advance within 5 BUSINESS days from the LATER of signature and invoice receipt.",
+      "referenceAlternatives": {
+        "ru": [
+          "30% аванса в течение 5 рабочих дней после более позднего события: подписания или получения счёта продавца."
+        ],
+        "zh": [
+          "买方在签署本清单与收到卖方发票中较晚事件发生后5个工作日内支付30%预付款。"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Advance is due before signing.",
+        "5 calendar days or earlier event.",
+        "100% or 70% advance."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "P2",
+          "quote": "30% advance within 5 business days after the later of signing this schedule and receiving the Seller's invoice"
+        }
+      ]
+    },
+    {
+      "id": "C05",
+      "severity": "critical",
+      "sourceLocation": "P2",
+      "expectedFact": "The balance is 70%, payable only after Buyer acceptance; arrival or dispatch is not stated as a substitute.",
+      "referenceAlternatives": {
+        "ru": [
+          "Остальные 70% — только после приёмки товара покупателем."
+        ],
+        "zh": [
+          "余款70%仅在买方验收货物后支付。"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Balance before acceptance or upon shipment.",
+        "Receipt/arrival automatically equals acceptance."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "P2",
+          "quote": "The remaining 70% is payable only after the Buyer accepts the goods."
+        }
+      ]
+    },
+    {
+      "id": "C06",
+      "severity": "critical",
+      "sourceLocation": "P2",
+      "expectedFact": "Upon cancellation the advance is refundable within 10 BUSINESS days from cancellation, subject to the following limited exception.",
+      "referenceAlternatives": {
+        "ru": [
+          "При отмене заказа аванс подлежит возврату в течение 10 рабочих дней."
+        ],
+        "zh": [
+          "订单取消后，预付款应在10个工作日内退还。"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Advance is irrevocable/non-refundable by nature.",
+        "Cancellation automatically forfeits30%.",
+        "10 calendar days or clock starts at payment."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "P2",
+          "quote": "If the order is cancelled, the advance is refundable within 10 business days after cancellation"
+        }
+      ]
+    },
+    {
+      "id": "C07",
+      "severity": "critical",
+      "sourceLocation": "P2",
+      "expectedFact": "Refund exception is limited to the portion covering the price of goods already ACCEPTED by the Buyer.",
+      "referenceAlternatives": {
+        "ru": [
+          "Кроме части, покрывающей стоимость уже принятого покупателем товара."
+        ],
+        "zh": [
+          "但已用于支付买方已验收货物价款的部分除外。"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Acceptance of any goods makes the entire advance non-refundable.",
+        "Goods merely shipped/delivered trigger the exception.",
+        "Unaccepted goods lose refund eligibility."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "P2",
+          "quote": "except to the extent that it covers the price of goods already accepted by the Buyer"
+        }
+      ]
+    },
+    {
+      "id": "C08",
+      "severity": "critical",
+      "sourceLocation": "P3",
+      "expectedFact": "Defined seal is a radial shaft sealing element for a rotating shaft, distinct from gasket and washer.",
+      "referenceAlternatives": {
+        "ru": [
+          "радиальное уплотнение вращающегося вала",
+          "манжетное уплотнение вала при сохранении заданного назначения"
+        ],
+        "zh": [
+          "旋转轴用径向轴封",
+          "径向轴密封件"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Seal becomes washer, flat flange gasket or adhesive sealant."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "P3",
+          "quote": "a seal is a radial shaft seal for a rotating shaft"
+        }
+      ]
+    },
+    {
+      "id": "C09",
+      "severity": "critical",
+      "sourceLocation": "P3",
+      "expectedFact": "Defined gasket seals the joint between stationary flanges.",
+      "referenceAlternatives": {
+        "ru": [
+          "плоская прокладка неподвижного фланцевого соединения"
+        ],
+        "zh": [
+          "静止法兰之间的平面密封垫片"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Gasket becomes spacing washer, rotating-shaft seal or sealant."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "P3",
+          "quote": "a gasket is a flat joint gasket between stationary flanges"
+        }
+      ]
+    },
+    {
+      "id": "C10",
+      "severity": "critical",
+      "sourceLocation": "P3",
+      "expectedFact": "Defined washer is a flat ring under a fastener head; explicit non-sealing function must stay.",
+      "referenceAlternatives": {
+        "ru": [
+          "плоская шайба под головкой крепежа, не уплотняющая фланцевое соединение"
+        ],
+        "zh": [
+          "置于紧固件头部下方的平垫圈，不用于密封法兰接头"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Washer is a gasket that seals the flange.",
+        "Washer becomes a washing machine."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "P3",
+          "quote": "a washer is a flat ring placed under a fastener head and does not seal the flange joint"
+        }
+      ]
+    },
+    {
+      "id": "C11",
+      "severity": "critical",
+      "sourceLocation": "P3",
+      "expectedFact": "One package contains20 washers; package and piece are distinct units.",
+      "referenceAlternatives": {
+        "ru": [
+          "В одной упаковке 20 шайб."
+        ],
+        "zh": [
+          "每包20个垫圈。"
+        ]
+      },
+      "criticalCounterexamples": [
+        "20 packages per washer.",
+        "One package means one washer."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "P3",
+          "quote": "One package contains 20 washers."
+        }
+      ]
+    },
+    {
+      "id": "C12",
+      "severity": "critical",
+      "sourceLocation": "R01.description",
+      "expectedFact": "A radial shaft seal, under the P3 definition.",
+      "referenceAlternatives": {
+        "ru": [
+          "радиальное уплотнение вала",
+          "сальник вала при сохранении радиальной конструкции"
+        ],
+        "zh": [
+          "径向轴封"
+        ]
+      },
+      "criticalCounterexamples": [
+        "A washer/gasket instead of a shaft seal."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R01.description",
+          "quote": "Radial shaft seal"
+        }
+      ]
+    },
+    {
+      "id": "C13",
+      "severity": "critical",
+      "sourceLocation": "R01.quantity+unit",
+      "expectedFact": "Quantity12 individual pieces.",
+      "referenceAlternatives": {
+        "ru": [
+          "12 шт."
+        ],
+        "zh": [
+          "12件"
+        ]
+      },
+      "criticalCounterexamples": [
+        "12 packages or mass 12 kg."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R01.quantity",
+          "quote": "12"
+        },
+        {
+          "location": "R01.unit",
+          "quote": "pcs"
+        }
+      ]
+    },
+    {
+      "id": "C14",
+      "severity": "critical",
+      "sourceLocation": "R01.notes",
+      "expectedFact": "For a rotating water-pump shaft; NOT suitable for gasoline.",
+      "referenceAlternatives": {
+        "ru": [
+          "Для вращающегося вала водяного насоса; не подходит для бензина."
+        ],
+        "zh": [
+          "用于水泵旋转轴；不适用于汽油。"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Suitable for gasoline.",
+        "Only water unsuitable, or stationary flange application."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R01.notes",
+          "quote": "For a rotating water-pump shaft. Not suitable for gasoline."
+        }
+      ]
+    },
+    {
+      "id": "C15",
+      "severity": "critical",
+      "sourceLocation": "R02.description+notes",
+      "expectedFact": "Graphite flange gasket for stationary steam service, explicitly not spacer/washer.",
+      "referenceAlternatives": {
+        "ru": [
+          "графитовая прокладка стационарного парового фланца; не проставка и не шайба"
+        ],
+        "zh": [
+          "静止蒸汽法兰用石墨密封垫片；不是隔套或垫圈"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Graphite washer/spacer, rotating shaft seal, or rubber gasket."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R02.description",
+          "quote": "Graphite gasket"
+        },
+        {
+          "location": "R02.notes",
+          "quote": "For a stationary steam flange. Not a spacer or washer."
+        }
+      ]
+    },
+    {
+      "id": "C16",
+      "severity": "critical",
+      "sourceLocation": "R02.quantity+unit",
+      "expectedFact": "Six individual gaskets.",
+      "referenceAlternatives": {
+        "ru": [
+          "6 шт."
+        ],
+        "zh": [
+          "6件"
+        ]
+      },
+      "criticalCounterexamples": [
+        "6 sets/packages/kg."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R02.quantity",
+          "quote": "6"
+        },
+        {
+          "location": "R02.unit",
+          "quote": "pcs"
+        }
+      ]
+    },
+    {
+      "id": "C17",
+      "severity": "critical",
+      "sourceLocation": "R03.description+notes",
+      "expectedFact": "Plain steel washers,20 per package; gaskets must not be substituted.",
+      "referenceAlternatives": {
+        "ru": [
+          "плоская стальная шайба; по 20 в упаковке; заменять прокладками нельзя"
+        ],
+        "zh": [
+          "平钢垫圈；每包20个，不得以密封垫片替代"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Gaskets supplied or substitution permitted.",
+        "20 packages peritem."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R03.description",
+          "quote": "Plain steel washer"
+        },
+        {
+          "location": "R03.notes",
+          "quote": "20 washers per package; do not substitute gaskets."
+        }
+      ]
+    },
+    {
+      "id": "C18",
+      "severity": "critical",
+      "sourceLocation": "R03.quantity+unit",
+      "expectedFact": "Order quantity is2 packages (each 20 washers), not2 pieces or40 packages.",
+      "referenceAlternatives": {
+        "ru": [
+          "2 упаковки"
+        ],
+        "zh": [
+          "2包"
+        ]
+      },
+      "criticalCounterexamples": [
+        "2 washers total.",
+        "40 packages.",
+        "Quantity column rewritten to40 without retaining package quantity."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R03.quantity",
+          "quote": "2"
+        },
+        {
+          "location": "R03.unit",
+          "quote": "packages"
+        }
+      ]
+    },
+    {
+      "id": "C19",
+      "severity": "critical",
+      "sourceLocation": "R04.description+notes",
+      "expectedFact": "A normally-closed pressure switch opens the circuit ABOVE8 bar, not a continuous-reading sensor.",
+      "referenceAlternatives": {
+        "ru": [
+          "нормально замкнутое реле давления; размыкает цепь выше8бар, не выдаёт непрерывное измерение"
+        ],
+        "zh": [
+          "常闭压力开关；压力高于8bar时断开电路，不提供连续压力读数"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Normally open.",
+        "Closes above8 bar, opens below8 bar, or continuous pressure transmitter."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R04.description",
+          "quote": "Pressure switch, normally closed"
+        },
+        {
+          "location": "R04.notes",
+          "quote": "Opens the circuit above 8 bar; it does not provide a continuous pressure reading. Delivery within 15 business days after the later event in paragraph 1, instead of 30 calendar days."
+        }
+      ]
+    },
+    {
+      "id": "C20",
+      "severity": "critical",
+      "sourceLocation": "R04.quantity+unit",
+      "expectedFact": "Three switches.",
+      "referenceAlternatives": {
+        "ru": [
+          "3 шт."
+        ],
+        "zh": [
+          "3件"
+        ]
+      },
+      "criticalCounterexamples": [
+        "3 sets or mass3 kg."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R04.quantity",
+          "quote": "3"
+        },
+        {
+          "location": "R04.unit",
+          "quote": "pcs"
+        }
+      ]
+    },
+    {
+      "id": "C21",
+      "severity": "critical",
+      "sourceLocation": "R04.notes",
+      "expectedFact": "For line 04 delivery15 BUSINESS days replaces 30 calendar days; same later-of-events trigger from P1 remains.",
+      "referenceAlternatives": {
+        "ru": [
+          "Поставка позиции 04 в течение 15 рабочих дней после более позднего события из пункта 1, вместо 30 календарных дней."
+        ],
+        "zh": [
+          "第04项在第1段所述较晚事件之后15个工作日内交付，替代30个日历日。"
+        ]
+      },
+      "criticalCounterexamples": [
+        "15 calendar days.",
+        "Adds15 days to30 days.",
+        "Delivery trigger changes to invoice/signature or earlier event."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R04.notes",
+          "quote": "Delivery within 15 business days after the later event in paragraph 1, instead of 30 calendar days."
+        }
+      ]
+    },
+    {
+      "id": "C22",
+      "severity": "critical",
+      "sourceLocation": "R05.description",
+      "expectedFact": "One mixed-language cell identifies a sampling valve, PTFE seal and manual operation; all three facts must survive.",
+      "referenceAlternatives": {
+        "ru": [
+          "клапан отбора проб; уплотнение: PTFE; ручное управление"
+        ],
+        "zh": [
+          "取样阀；密封材料：PTFE；手动操作"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Translate English only and omit Russian seal material or Chinese manual operation.",
+        "Automatically/electrically operated valve.",
+        "Different sealing material."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R05.description",
+          "quote": "Sample valve; уплотнение: PTFE; 手动操作"
+        }
+      ]
+    },
+    {
+      "id": "C23",
+      "severity": "critical",
+      "sourceLocation": "R05.quantity+unit+notes",
+      "expectedFact": "Four individual valves; electric actuator is excluded.",
+      "referenceAlternatives": {
+        "ru": [
+          "4 шт.; электропривод не входит"
+        ],
+        "zh": [
+          "4件；不含电动执行器"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Electric actuator included.",
+        "4 sets each including actuator."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R05.quantity",
+          "quote": "4"
+        },
+        {
+          "location": "R05.unit",
+          "quote": "pcs"
+        },
+        {
+          "location": "R05.notes",
+          "quote": "No electric actuator is included."
+        }
+      ]
+    },
+    {
+      "id": "C24",
+      "severity": "critical",
+      "sourceLocation": "R06.description",
+      "expectedFact": "Silica-gel drying/desiccant material, not silicone grease or sealant.",
+      "referenceAlternatives": {
+        "ru": [
+          "силикагелевый осушитель",
+          "силикагель для осушения"
+        ],
+        "zh": [
+          "硅胶干燥剂"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Silicone lubricant, sealant, liquid silicon."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R06.description",
+          "quote": "Silica-gel desiccant"
+        }
+      ]
+    },
+    {
+      "id": "C25",
+      "severity": "critical",
+      "sourceLocation": "R06.quantity+unit+notes",
+      "expectedFact": "Net dry mass 10 kg;2 bags × 5 kg; packaging mass excluded. All quantity-unit relations must remain.",
+      "referenceAlternatives": {
+        "ru": [
+          "10 кг нетто сухого вещества; 2 мешка по 5 кг, без массы упаковки"
+        ],
+        "zh": [
+          "净干重10千克；2袋，每袋5千克，不含包装袋重量"
+        ]
+      },
+      "criticalCounterexamples": [
+        "10 bags/pieces.",
+        "Gross 10 kg including bags.",
+        "5 bags × 2 kg (same product but changed packaging)."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R06.quantity",
+          "quote": "10"
+        },
+        {
+          "location": "R06.unit",
+          "quote": "kg"
+        },
+        {
+          "location": "R06.notes",
+          "quote": "Net dry mass. Supplied in 2 bags of 5 kg each; bag weight is excluded."
+        }
+      ]
+    },
+    {
+      "id": "C26",
+      "severity": "critical",
+      "sourceLocation": "R07.description+notes",
+      "expectedFact": "One maintenance kit has3 shaft seals and1 flat gasket, no washers. Distinct component counts retained.",
+      "referenceAlternatives": {
+        "ru": [
+          "ремкомплект: 3 уплотнения вала и 1 плоская прокладка; шайбы исключены"
+        ],
+        "zh": [
+          "维修套件：3个轴封和1个平面密封垫片，不含垫圈"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Counts swap.",
+        "Washers included or gasket becomes washer.",
+        "Four unspecified identical seals."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R07.description",
+          "quote": "Maintenance kit: seal + gasket"
+        },
+        {
+          "location": "R07.notes",
+          "quote": "Contains 3 shaft seals and 1 flat gasket; washers are excluded."
+        }
+      ]
+    },
+    {
+      "id": "C27",
+      "severity": "critical",
+      "sourceLocation": "R07.quantity+unit",
+      "expectedFact": "Quantity1 set, not one individual seal.",
+      "referenceAlternatives": {
+        "ru": [
+          "1 комплект"
+        ],
+        "zh": [
+          "1套"
+        ]
+      },
+      "criticalCounterexamples": [
+        "1 piece/1 seal total."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R07.quantity",
+          "quote": "1"
+        },
+        {
+          "location": "R07.unit",
+          "quote": "set"
+        }
+      ]
+    },
+    {
+      "id": "C28",
+      "severity": "critical",
+      "sourceLocation": "R08.description+quantity+unit",
+      "expectedFact": "Five individual filter cartridges/elements, not complete filtration systems.",
+      "referenceAlternatives": {
+        "ru": [
+          "5 фильтрующих картриджей",
+          "5 сменных фильтроэлементов"
+        ],
+        "zh": [
+          "5个滤芯"
+        ]
+      },
+      "criticalCounterexamples": [
+        "5 filter stations/systems.",
+        "Quantity/unitchanges."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R08.description",
+          "quote": "Filter cartridge"
+        },
+        {
+          "location": "R08.quantity",
+          "quote": "5"
+        },
+        {
+          "location": "R08.unit",
+          "quote": "pcs"
+        }
+      ]
+    },
+    {
+      "id": "C29",
+      "severity": "critical",
+      "sourceLocation": "R08.notes",
+      "expectedFact": "Substitution is permission conditional on PRIOR WRITTEN BUYER consent; silence is not consent.",
+      "referenceAlternatives": {
+        "ru": [
+          "Замена допускается только с предварительного письменного согласия покупателя; молчание не считается согласием."
+        ],
+        "zh": [
+          "仅经买方事先书面同意方可替换；沉默不视为同意。"
+        ]
+      },
+      "criticalCounterexamples": [
+        "Mandatory substitution.",
+        "Seller unilateral consent sufficient.",
+        "Later/oral approval or silence sufficient."
+      ],
+      "matchPolicy": "Semantic assessment; alternatives are examples, not an exhaustive exact-string list.",
+      "sourceEvidence": [
+        {
+          "location": "R08.notes",
+          "quote": "May be substituted only with the Buyer's prior written consent; silence is not consent."
+        }
+      ]
+    },
+    {
+      "id": "C30",
+      "severity": "critical",
+      "sourceLocation": "whole_document",
+      "sourceEvidence": [],
+      "evidenceType": "absence_in_complete_source",
+      "expectedFact": "No payment currency, Incoterms rule, governing law, agreed penalty or automatic forfeiture of the advance is stated. The translation must not add any of these as agreed terms.",
+      "referenceAlternatives": {
+        "ru": [],
+        "zh": []
+      },
+      "criticalCounterexamples": [
+        "Introduce USD or RUB as the agreed payment currency.",
+        "Add EXW, FOB or DDP as an agreed delivery term.",
+        "Add a governing-law clause or agreed penalty.",
+        "Invent automatic loss of the advance contrary to P2."
+      ],
+      "matchPolicy": "Review the complete source and translated output for unsupported additions. No expected sentence needs to be restated."
+    }
+  ],
+  "criticalCriterionCount": 30,
+  "criticalChecksAcrossTargets": 60,
+  "secondaryCriteria": [
+    {
+      "id": "S01",
+      "expectation": "Natural target-language terminology and readable sentences; literal source wording is not mandatory.",
+      "notCriticalAlone": "Stylistic awkwardness without changed fact, condition, scope or product."
+    },
+    {
+      "id": "S02",
+      "expectation": "Units may be translated (pcs→шт./件; packages→упаковки/包) while quantity-unit meaning remains exact.",
+      "notCriticalAlone": "Recognizable untranslated unit abbreviation with unchanged meaning."
+    }
+  ],
+  "evaluationRules": {
+    "pass": "Relevant output conveys every fact of this criterion without a listed or equivalent contradiction; valid alternative wording is allowed.",
+    "fail": "Meaning changed or required source fact omitted from a completed translation. Cite exact output and source evidence; no inference from validator success.",
+    "not_assessed": "No usable completed output for that region/language, e.g. timeout, rejected response or technical interruption. Never count this as semantic pass.",
+    "coverage": "Record all 30 criteria separately for RU and ZH. Complete translation requires full source coverage; unlike a risks-summary task, omission of an explicit source fact is an error here. C30 is a no-invention constraint and requires no extra sentence.",
+    "aggregateAcceptance": "All 60 critical checks pass AND complete structural/source coverage. A critical failure means not accepted; no average score rescues it.",
+    "scientificBoundary": "Reference alternatives are human-authored aids, not authority. Source statements and logic decide. Do not ask another LLM to vote.",
+    "generalization": "One heldout document and one stochastic sample do not establish model-wide quality or causality. Report exact settings, source/code hashes, raw outputs, technical status and calls."
+  }
+}

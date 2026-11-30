@@ -1,3 +1,4 @@
+import {validateRequestTerminology} from './terminology-request.js';
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, HeadingLevel, AlignmentType, Footer, PageNumber, BorderStyle } from 'docx';
 import { readTableContent, renderTableContent } from './table-content.js';
 import { validateTableTranslation } from './table-translation.js';
@@ -93,7 +94,7 @@ function contractSections(job) {
     if(table)for(const translation of translations){
       if(!translation.tableTranslation){
         if(table.source.kind!=='legacy-docx-table')throw new Error('Для чистого договора нужен перевод по ячейкам этой таблицы. Повторите перевод таблицы; исходный отчёт доступен отдельно.');
-      }else validateTableTranslation(source,c,translation,{allowOperator:true});
+      }else validateTableTranslation(source,c,translation,{allowOperator:true,request:job.request});
     }
     return {source:table?renderTableContent(table).text:c.text,translations,kind:c.kind,table};
   });
@@ -166,6 +167,7 @@ function contractMarkdown(job,sections){
 }
 
 export async function exportJob(job, format = 'docx', layout = 'review') {
+  validateRequestTerminology(job?.request||{});
   if (!job?.id || !Array.isArray(job.results)) throw new Error('Не найден результат для выгрузки.');
   validateTranslationReview(job);
   if(!['review','contract'].includes(layout)) throw new Error('Неизвестный вид выгрузки.');

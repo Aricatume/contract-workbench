@@ -26,7 +26,7 @@ async function start(t,{steps=[versions,task('success'),result],managerOptions={
 }
 
 test('real HTTP companion works without a vault; capabilities never claim converter reachability or expose key',async t=>{
- const f=await start(t,{steps:[]}),response=await f.call('/companion/capabilities'),body=await response.json();assert.equal(response.status,200);assert.equal(body.protocol,'contract-companion/1');assert.deepEqual(body.capabilities,{legal:false,docling:true});assert.equal(body.docling.serviceReachability,'not_checked');assert.equal(body.docling.pending,null);assert.equal(JSON.stringify(body).includes(privateKey),false);assert.equal(f.converterCalls.length,0);assert.equal((await f.call('/legal/context',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,503);
+ const f=await start(t,{steps:[]}),response=await f.call('/companion/capabilities'),body=await response.json();assert.equal(response.status,200);assert.equal(body.protocol,'contract-companion/1');assert.deepEqual(body.capabilities,{legal:false,docling:true,terminology:false});assert.equal(body.docling.serviceReachability,'not_checked');assert.equal(body.docling.pending,null);assert.equal(JSON.stringify(body).includes(privateKey),false);assert.equal(f.converterCalls.length,0);assert.equal((await f.call('/legal/context',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,503);
 });
 
 test('new routes preserve exact Origin/Host/token gates and narrow CORS preflight',async t=>{

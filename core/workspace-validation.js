@@ -1,3 +1,4 @@
+import {validateRequestTerminology} from './terminology-request.js';
 // Pure browser validation copied from the local workspace store.
 // Browser batches may contain one task; all source/history guards remain active.
 import {validateTranslationReview} from './translation-review.js';
@@ -35,7 +36,7 @@ export function validateJobLegalSource(job){
 }
 
 export function storedRequest(request={}){
-  const keys=['task','documentIds','targetLanguages','instructions','partyRole','jurisdiction','dealFacts','editPlan','clauseIds','glossary','baseDocumentId'];
+  const keys=['task','documentIds','targetLanguages','instructions','partyRole','jurisdiction','dealFacts','editPlan','clauseIds','glossary','terminology','baseDocumentId'];
   const result=Object.fromEntries(keys.filter(key=>request[key]!==undefined).map(key=>[key,request[key]]));
   if(object(request.settings))result.settings={provider:request.settings.provider,baseUrl:request.settings.baseUrl,model:request.settings.model};
   return result;
@@ -73,6 +74,7 @@ export function validateWorkspace(snapshot){
   for(const job of snapshot.jobs){
     if(!object(job)||!id(job.id)||jobs.has(job.id)||!taskNames.has(job.task)||!statuses.has(job.status)||!object(job.request)||!Array.isArray(job.documents)||!job.documents.length||job.documents.length>5||!Array.isArray(job.results)||job.results.length>1200)fail('Повреждена сохранённая обработка.');
     validateJobLegalSource(job);
+    validateRequestTerminology(job.request);
     jobs.add(job.id);const originals=new Map();
     if(job.group!==undefined){
       const group=job.group;

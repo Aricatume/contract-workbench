@@ -1,3 +1,5 @@
+import {readMcpTerminology} from './terminology-client.mjs';
+import {validateTerminologyCorpus} from '../core/terminology-corpus.js';
 import {createServer} from 'node:http';
 import {timingSafeEqual} from 'node:crypto';
 import {today,validateContext} from './corpus.mjs';
@@ -38,12 +40,13 @@ async function readUpload(request){
   let options={};if(raw!==null)try{options=JSON.parse(raw);}catch{throw Object.assign(new Error('Некорректный JSON параметров.'),{code:'DOCLING_INPUT',status:400});}
   return {bytes:new Uint8Array(await file.arrayBuffer()),filename:file.name,options};
 }
-const routes=new Map([['/legal/context','POST'],['/companion/capabilities','GET'],['/documents/import','POST'],['/documents/import/pending','GET'],['/documents/import/drain','POST']]);
+const routes=new Map([['/terminology/corpus','GET'],['/legal/context','POST'],['/companion/capabilities','GET'],['/documents/import','POST'],['/documents/import/pending','GET'],['/documents/import/drain','POST']]);
 const safeImportError=cause=>({error:typeof cause?.code==='string'&&cause.code.startsWith('DOCLING_')?cause.message:'Не удалось выполнить локальный импорт.',code:typeof cause?.code==='string'&&cause.code.startsWith('DOCLING_')?cause.code:'DOCLING_IMPORT',...(cause?.pending?{pending:cause.pending}:{})});
 
-export function createLegalBridge({origin,token,vaultPath,readContext=readMcpContext,imports=null}) {
+export function createLegalBridge({origin,token,vaultPath,readContext=readMcpContext,imports=null,terminologyPath,readTerminology=readMcpTerminology}) {
   allowedOrigin(origin);if(!/^[a-f0-9]{64}$/.test(token))throw new Error('Pairing token must be 32 random bytes in hex.');
-  if(!(typeof vaultPath==='string'&&vaultPath)&&!imports)throw new Error('Select the local vault or explicitly configure Docling at startup.');
+  if(!(typeof vaultPath==='string'&&vaultPath)&&!imports&&!terminologyPath)throw new Error('Select the local vault or explicitly configure Docling at startup.');
+  const terminologyEnabled=typeof terminologyPath==='string'&&!!terminologyPath;
   const legalEnabled=typeof vaultPath==='string'&&!!vaultPath,controllers=new Set();let active=0,importActive=false;
   const server=createServer(async(request,response)=>{
     const send=(status,value)=>{if(response.destroyed||response.headersSent)return;response.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});response.end(JSON.stringify(value));};
@@ -60,7 +63,16 @@ export function createLegalBridge({origin,token,vaultPath,readContext=readMcpCon
     }
     if(request.method!==method)return send(405,{error:'Этот HTTP-метод не разрешён.'});
     if(!authorized(request.headers.authorization,token))return send(401,{error:'Неверный код подключения. Возьмите код из окна локального сервиса.'});
-    if(request.url==='/companion/capabilities')return send(200,{protocol:'contract-companion/1',capabilities:{legal:legalEnabled,docling:!!imports},docling:imports?.capabilities()??{configured:false,serviceReachability:'not_checked',pending:null}});
+    if(request.url==='/companion/capabilities')return send(200,{protocol:'contract-companion/1',capabilities:{legal:legalEnabled,docling:!!imports,terminology:terminologyEnabled},docling:imports?.capabilities()??{configured:false,serviceReachability:'not_checked',pending:null}});
+    if(request.url==='/terminology/corpus'){
+      if(!terminologyEnabled)return send(503,{error:'Папка терминов не выбрана при запуске помощника.'});
+      if(request.headers['transfer-encoding']||Number(request.headers['content-length']||0)>0)return send(400,{error:'Загрузка словаря не принимает документы, пути или параметры.'});
+      if(active>=2)return send(429,{error:'Локальная база занята. Повторите загрузку после завершения текущей.'});
+      active++;const controller=new AbortController();controllers.add(controller);const onClose=()=>{if(!response.writableEnded)controller.abort();};response.on('close',onClose);
+      try{const corpus=validateTerminologyCorpus(await readTerminology({terminologyPath,signal:controller.signal}));if(controller.signal.aborted)return;const payload={protocol:'contract-terminology-bridge/1',corpus};if(Buffer.byteLength(JSON.stringify(payload))>32*1024*1024)throw Error('Terminology response too large');send(200,payload);}
+      catch{send(503,{error:'Словарь не прочитан или Markdown не прошёл проверку. Проверьте карточки в выбранной папке; другой источник автоматически не загружается.'});}
+      finally{response.off('close',onClose);controllers.delete(controller);active--;}return;
+    }
     if(request.url.startsWith('/documents/import')){
       if(!imports)return send(503,{code:'DOCLING_UNAVAILABLE',error:'Импорт Docling не включён при запуске локального помощника.'});
       if(request.url==='/documents/import/pending')return send(200,{pending:imports.pending()});

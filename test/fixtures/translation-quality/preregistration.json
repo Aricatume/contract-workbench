@@ -1,0 +1,31 @@
+{
+  "protocol": "translation-quality-preregistration/1",
+  "registeredAt": "2026-11-30T10:24:54.879134+00:00",
+  "scope": "Authored synthetic source facts. No model calls or outcomes for this input have been seen before registration.",
+  "inputId": "heldout-q47-v1",
+  "sourceCharacters": 1844,
+  "sourceFieldCount": 49,
+  "tableDataRows": 8,
+  "tableColumns": 5,
+  "paragraphs": 3,
+  "criticalCriteria": 30,
+  "targetChecks": 60,
+  "files": {
+    "heldout-input.json": "b7ea59e70a84060f16d415df2dd56eb3ff8746a567fdda790bd1d9d30adf9bfe",
+    "heldout-rubric.json": "8516b517793c90ca54afe78fe33b9bddebd591faf9d29f87286487b81cee965d",
+    "dev-cases.json": "711fb0e596484fad6d5c0d6af1f49dc64673f52c49a66e050af39f7eef8243f6",
+    "rubric.md": "6852eee1750b0e0e1eda4e5e64d37cc7c1ef3031c878ec637fdda0b8c7eb1f5e"
+  },
+  "checks": {
+    "allEvidenceQuotesLiteral": true,
+    "allCellKeysKnown": true,
+    "duplicateCriterionIds": false
+  },
+  "prohibitedPromptInputs": [
+    "heldout-rubric.json",
+    "dev-cases.json",
+    "rubric.md",
+    "preregistration.json"
+  ],
+  "permittedPromptInput": "heldout-input.json source fields only. IDs may be carried for source binding; no expected output, alternatives or pass/fail criteria."
+}

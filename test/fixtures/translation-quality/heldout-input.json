@@ -1,0 +1,131 @@
+{
+  "protocol": "translation-quality-input/1",
+  "id": "heldout-q47-v1",
+  "sourceLanguage": "en",
+  "targetLanguages": [
+    "ru",
+    "zh"
+  ],
+  "title": "Supply Schedule Q-47",
+  "paragraphs": [
+    {
+      "id": "P1",
+      "text": "1. The Seller shall ship the goods only after both the Buyer's written approval of the specifications and receipt of the advance in the Seller's bank account. Delivery shall occur within 30 calendar days after the later of those two events, except for the delivery period expressly stated for line 04."
+    },
+    {
+      "id": "P2",
+      "text": "2. The Buyer shall pay a 30% advance within 5 business days after the later of signing this schedule and receiving the Seller's invoice. The remaining 70% is payable only after the Buyer accepts the goods. If the order is cancelled, the advance is refundable within 10 business days after cancellation, except to the extent that it covers the price of goods already accepted by the Buyer."
+    },
+    {
+      "id": "P3",
+      "text": "3. In this schedule, a seal is a radial shaft seal for a rotating shaft; a gasket is a flat joint gasket between stationary flanges; a washer is a flat ring placed under a fastener head and does not seal the flange joint. One package contains 20 washers."
+    }
+  ],
+  "table": {
+    "id": "T1",
+    "columns": [
+      {
+        "id": "line",
+        "text": "Line"
+      },
+      {
+        "id": "description",
+        "text": "Item / description"
+      },
+      {
+        "id": "quantity",
+        "text": "Quantity"
+      },
+      {
+        "id": "unit",
+        "text": "Unit"
+      },
+      {
+        "id": "notes",
+        "text": "Requirements"
+      }
+    ],
+    "rows": [
+      {
+        "id": "R01",
+        "cells": {
+          "line": "01",
+          "description": "Radial shaft seal",
+          "quantity": "12",
+          "unit": "pcs",
+          "notes": "For a rotating water-pump shaft. Not suitable for gasoline."
+        }
+      },
+      {
+        "id": "R02",
+        "cells": {
+          "line": "02",
+          "description": "Graphite gasket",
+          "quantity": "6",
+          "unit": "pcs",
+          "notes": "For a stationary steam flange. Not a spacer or washer."
+        }
+      },
+      {
+        "id": "R03",
+        "cells": {
+          "line": "03",
+          "description": "Plain steel washer",
+          "quantity": "2",
+          "unit": "packages",
+          "notes": "20 washers per package; do not substitute gaskets."
+        }
+      },
+      {
+        "id": "R04",
+        "cells": {
+          "line": "04",
+          "description": "Pressure switch, normally closed",
+          "quantity": "3",
+          "unit": "pcs",
+          "notes": "Opens the circuit above 8 bar; it does not provide a continuous pressure reading. Delivery within 15 business days after the later event in paragraph 1, instead of 30 calendar days."
+        }
+      },
+      {
+        "id": "R05",
+        "cells": {
+          "line": "05",
+          "description": "Sample valve; уплотнение: PTFE; 手动操作",
+          "quantity": "4",
+          "unit": "pcs",
+          "notes": "No electric actuator is included."
+        }
+      },
+      {
+        "id": "R06",
+        "cells": {
+          "line": "06",
+          "description": "Silica-gel desiccant",
+          "quantity": "10",
+          "unit": "kg",
+          "notes": "Net dry mass. Supplied in 2 bags of 5 kg each; bag weight is excluded."
+        }
+      },
+      {
+        "id": "R07",
+        "cells": {
+          "line": "07",
+          "description": "Maintenance kit: seal + gasket",
+          "quantity": "1",
+          "unit": "set",
+          "notes": "Contains 3 shaft seals and 1 flat gasket; washers are excluded."
+        }
+      },
+      {
+        "id": "R08",
+        "cells": {
+          "line": "08",
+          "description": "Filter cartridge",
+          "quantity": "5",
+          "unit": "pcs",
+          "notes": "May be substituted only with the Buyer's prior written consent; silence is not consent."
+        }
+      }
+    ]
+  }
+}

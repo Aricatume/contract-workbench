@@ -1,0 +1,19 @@
+{
+  "protocol": "translation-quality-development/1",
+  "excludedFromHeldout": true,
+  "reason": "Previously observed development failures; do not count as unseen acceptance evidence.",
+  "cases": [
+    {
+      "id": "DEV-BOLT",
+      "source": "Stainless bolt",
+      "observedBadRussian": "Нержавеющая гайка",
+      "requiredDistinction": "bolt is not nut; acceptable Russian example: нержавеющий болт."
+    },
+    {
+      "id": "DEV-INVOICE-LINES",
+      "source": "Three-line invoice",
+      "observedBadChinese": "三联单",
+      "requiredDistinction": "Three line items, not triplicate copies; example: 发票含三行商品明细."
+    }
+  ]
+}
