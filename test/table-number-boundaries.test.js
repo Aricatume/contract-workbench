@@ -9,17 +9,29 @@ function input(text){
  return {document,clause,language:'en',request:{settings}};
 }
 
-test('explicit NUMBER boundary instruction leaves source untouched; glued Latin word fails while a separated translation passes',async()=>{
+test('NUMBER request presentation adds a boundary while source and restoration stay exact; glued raw output still fails',async()=>{
  const args=input('Адрес540210'),source=JSON.stringify(args.document),prepared=prepareTableTranslation(args);
  const number=prepared.groups[0].targets[0].protectedText.protectedValues.find(p=>p.kind==='NUMBER');
  assert.equal(number.value,'540210');
  assert.equal(prepared.groups[0].targets[0].protectedText.text,'Адрес'+number.token);
+ const wire=JSON.parse(prepared.groups[0].messages[1].content);assert.equal(wire.targets[0].text,'Адрес '+number.token);
+ assert.ok(wire.readOnlyDocumentContext.units.some(unit=>unit.text==='Адрес540210'));
  assert.match(prepared.groups[0].messages[0].content,/For NUMBER markers adjacent to a translated word, use whitespace or punctuation/);
- const completion=separator=>(_s,m)=>{const target=JSON.parse(m[1].content).targets[0];return JSON.stringify({translations:{[target.id]:target.text.replace('Адрес','Address'+separator)}});};
+ const completion=separator=>(_s,m)=>{const target=JSON.parse(m[1].content).targets[0];return JSON.stringify({translations:{[target.id]:target.text.replace('Адрес ','Address'+separator)}});};
  await assert.rejects(translateTable({...args,prepared,completeFn:completion('')}),e=>e.code==='TABLE_TRANSLATION_CODE');
  const result=await translateTable({...args,prepared,completeFn:completion(' ')});
  assert.equal(result.tableTranslation.cells[0].text,'Address 540210');validateTableTranslation(args.document,args.clause,result);
  assert.equal(JSON.stringify(args.document),source);
+});
+
+test('unseparated uppercase Unicode IDs are whole CODE, never NUMBER presentation or automatic output repair',async()=>{
+ for(const literal of ['А123','МОТОР123','А123Б']){
+  const args=input('Артикул '+literal),prepared=prepareTableTranslation(args),target=prepared.groups[0].targets[0];
+  const code=target.protectedText.protectedValues.find(p=>p.kind==='CODE');assert.equal(code.value,literal);assert.equal(target.protectedText.protectedValues.some(p=>p.kind==='NUMBER'),false);
+  assert.equal(JSON.parse(prepared.groups[0].messages[1].content).targets[0].text,target.protectedText.text);
+  const result=await translateTable({...args,prepared,completeFn:(_s,m)=>{const t=JSON.parse(m[1].content).targets[0];return JSON.stringify({translations:{[t.id]:t.text.replace('Артикул','Item')}});}});assert.equal(result.tableTranslation.cells[0].text,'Item '+literal);
+  for(const value of ['Item A123','Item A 123'])await assert.rejects(translateTable({...args,prepared,completeFn:(_s,m)=>JSON.stringify({translations:{[JSON.parse(m[1].content).targets[0].id]:value}})}),/маркер|имя\/валюту/);
+ }
 });
 
 test('NUMBER spacing instruction never authorizes splitting or extending a whole CODE marker',async()=>{

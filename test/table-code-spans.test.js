@@ -15,9 +15,9 @@ const params=document=>({document,clause:document.clauses[0],language:'en',reque
 const reply=(_s,m)=>JSON.stringify({translations:Object.fromEntries(JSON.parse(m[1].content).targets.map(t=>[t.id,t.text]))});
 
 test('bounded Unicode code spans preserve exact offsets without classifying ordinary suffixes or uppercase words',()=>{
- const source='😀 7-Б; Б-7; 7-Б-2; SKU-7-Б; 7‐Б; 7‑Б; 7_Б; 7-Δ. 1-й 7-дневный 20日 100-ЛЕТНИЙ АБ-12';
+ const source='😀 7-Б; Б-7; 7-Б-2; SKU-7-Б; 7‐Б; 7‑Б; 7_Б; 7-Δ. А123 МОТОР123 А123Б 1-й 7-дневный 20日 100-ЛЕТНИЙ 100ЛЕТНИЙ АБ-12';
  const spans=tableUnicodeCodeSpans(source);
- assert.deepEqual(spans.map(s=>s.value),['7-Б','Б-7','7-Б-2','SKU-7-Б','7‐Б','7‑Б','7_Б','7-Δ']);
+ assert.deepEqual(spans.map(s=>s.value),['7-Б','Б-7','7-Б-2','SKU-7-Б','7‐Б','7‑Б','7_Б','7-Δ','А123','МОТОР123','А123Б']);
  for(const s of spans)assert.equal(source.slice(s.start,s.end),s.value);
  assert.equal(tableCodeLiteralCount('7-Б, 7-Б.', '7-Б'),2);
  for(const value of ['7-БB','X7-Б','7-Б\u200b','7-Б\u200cX','7-Б\u0301','7-Б-X'])assert.equal(tableCodeLiteralCount(value,'7-Б'),0);
@@ -47,7 +47,7 @@ test('ordinary Unicode numeric words stay translatable with their digits separat
  const prepared=prepareTableTranslation(params(document)),target=prepared.groups[0].targets[0];
  assert.equal(target.protectedText.protectedValues.some(v=>v.codePolicy),false);
  assert.equal(target.protectedText.protectedValues.filter(v=>v.kind==='NUMBER').length,4);
- const result=await translateTable({...params(document),prepared,completeFn:(_s,m)=>{const t=JSON.parse(m[1].content).targets[0];return JSON.stringify({translations:{[t.id]:t.text.replace('-й день',' day').replace('срок ','term ').replace('-дневный',' days').replace('дата ','date ').replace('日',' days').replace('-ЛЕТНИЙ',' years')}});}});
+ const result=await translateTable({...params(document),prepared,completeFn:(_s,m)=>{const t=JSON.parse(m[1].content).targets[0];return JSON.stringify({translations:{[t.id]:t.text.replace('-й день',' day').replace('срок ','term ').replace('-дневный',' days').replace('дата ','date ').replace(' 日',' days').replace('-ЛЕТНИЙ',' years')}});}});
  assert.equal(result.tableTranslation.cells[0].text,'1 day; term 7 days; date 20 days; 100 years');
 });
 

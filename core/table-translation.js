@@ -41,7 +41,7 @@ function protectCell(source,glossary,language,{unicodeCodes=false}={}){
  // maps retain their historical guards; it is not retroactive provenance.
  if(unicodeCodes)protectedText.text=protectedText.text.split(translationTokenPattern({capture:true})).map(part=>{
   if(isToken(part))return part;
-  let text='',at=0;for(const span of tableUnicodeCodeSpans(part)){text+=part.slice(at,span.start)+add(span.value,'CODE','unicode-delimited/1');at=span.end;}return text+part.slice(at);
+  let text='',at=0;for(const span of tableUnicodeCodeSpans(part)){text+=part.slice(at,span.start)+add(span.value,'CODE','unicode-identifiers/2');at=span.end;}return text+part.slice(at);
  }).join('');
  const chunks=protectedText.text.split(translationTokenPattern({capture:true}));
  protectedText.text=chunks.map(part=>isToken(part)?part:part
@@ -90,6 +90,16 @@ function glossaryBinding(snapshot,cells,policy,language){
  if(!policy.length)return undefined;
  return {protocol:'table-glossary/1',requestSha256:hash(canonical({language,terms:policy})),language,cells:cells.filter(c=>c.glossaryTerms.length).map(c=>({cellId:c.cell.id,sourceSha256:c.cell.sourceSha256,terms:c.glossaryTerms}))};
 }
+// Request presentation only. The exact source and protectedText remain intact.
+// This is not output normalization or evidence that every NUMBER is a field.
+// Whole recognized identifiers already have CODE markers and are not spaced.
+function presentNumberMarkers(protection){
+ const numbers=new Set(protection.protectedValues.filter(value=>value.kind==='NUMBER').map(value=>value.token));
+ return protection.text.replace(translationTokenPattern(),(marker,at,text)=>{
+  if(!numbers.has(marker))return marker;
+  return (/\p{L}\p{M}*$/u.test(text.slice(0,at))?' ':'')+marker+(/^\p{L}/u.test(text.slice(at+marker.length))?' ':'');
+ });
+}
 function requestFor(document,snapshot,targets,language,request){
  const aliases=new Map(snapshot.cells.map((c,i)=>[c.id,'C'+(i+1)]));
  const properties=Object.fromEntries(targets.map(t=>[aliases.get(t.cell.id),{type:'string',minLength:1,maxLength:LIMITS.cellCharacters}]));
@@ -104,7 +114,7 @@ function requestFor(document,snapshot,targets,language,request){
   const mappedTargets=targets.map(target=>{
    const sourceContextUnitId=sourceUnits.get(target.cell.id);
    check(sourceContextUnitId&&readOnlyDocumentContext.currentUnitIds.includes(sourceContextUnitId),'TABLE_TRANSLATION_BINDING','Целевая ячейка не связана с точным исходным элементом контекста.');
-   return {id:aliases.get(target.cell.id),sourceContextUnitId,text:target.protectedText.text};
+   return {id:aliases.get(target.cell.id),sourceContextUnitId,text:presentNumberMarkers(target.protectedText)};
   });
   return [{role:'system',content:SYSTEM+' '+RELATION_FIDELITY_RULE+(readOnlyTerminology?'\n'+TERMINOLOGY_RULE:'')},{role:'user',content:JSON.stringify({targetLanguage:LANGUAGES[language],userTerminologyPreferences:request.instructions||'',targets:mappedTargets,readOnlyDocumentContext,readOnlyTerminology})}];
  }});
