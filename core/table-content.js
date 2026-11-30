@@ -87,7 +87,15 @@ export function readTableContent(document,clauseOrId){
     check(clause.kind!=='table'&&!nativeTable,'Табличный текст изменён без текущей карты ячеек; чистое представление недоступно.','TABLE_CONTENT_UNAVAILABLE');return null;
   }
   check(typeof clause.text==='string','У таблицы нет исходного текста.');
-  const data=clause.table.protocol==='docling-table/1'?native(clause.table,clause,state):legacy(clause.table,clause),{positions,holes}=topology(data.cells,data.numRows,data.numCols);
+  let data;
+  if(clause.table.protocol==='table-geometry-review/1'){
+    const reviewed=state?.geometryTables.get(clause.structureBlockId);check(reviewed,'Операторская карта геометрии не прошла проверку происхождения.');
+    data=native(reviewed.effective,{sourceEvidence:reviewed.view.sourceEvidence},state);
+    data.sourceKind='operator-reviewed-docling-table';
+    data.diagnostics.push({code:'OPERATOR_GEOMETRY_REVIEW',message:'Диапазоны выбранных ячеек изменены оператором; native JSON, его исходные координаты и тексты сохранены отдельно. Это не подтверждение правильности всей таблицы.'});
+    for(const cell of data.cells){const original=clause.table.originalTable.cells.find(c=>c.id===cell.id),originalRange={rowStart:original.start_row_offset_idx,rowEnd:original.end_row_offset_idx,columnStart:original.start_col_offset_idx,columnEnd:original.end_col_offset_idx},changed=Object.entries(originalRange).some(([k,v])=>cell[k]!==v);cell.source.geometryProvenance={kind:changed?'operator_changed':'retained_extraction',originalRange,reviewPlanSha256:clause.table.reviews.at(-1).plan.planSha256};}
+  }else data=clause.table.protocol==='docling-table/1'?native(clause.table,clause,state):legacy(clause.table,clause);
+  const {positions,holes}=topology(data.cells,data.numRows,data.numCols);
   if(data.sourceKind==='docling-table')check(same(holes,clause.table.holes),'Изменена карта неизвестных позиций.');
   const diagnostics=[...data.diagnostics];
   if(holes.length)diagnostics.push({code:'UNKNOWN_TABLE_POSITIONS',holes:copy(holes),message:'Пропуски не означают пустые ячейки или продолжение соседней строки; нужна сверка с оригиналом.'});
@@ -95,7 +103,7 @@ export function readTableContent(document,clauseOrId){
   if(data.pagePieces.length>1)diagnostics.push({code:'MULTIPLE_PAGE_PIECES',message:'Фрагменты таблицы сохранены раздельно в происхождении; связи ячеек с отдельными страницами не выведены.'});
   if(data.orientation!=='rot_0'&&data.orientation!=='unknown')diagnostics.push({code:'ROTATED_TABLE',message:'Ориентация сохранена; координаты и порядок не поворачивались.'});
   if(data.sourceKind==='legacy-docx-table'&&data.cells.some(c=>c.sourceText.includes('[Таблица ')))diagnostics.push({code:'LEGACY_NESTED_CONTENT',message:'Вложенная таблица уже представлена текстом прежнего парсера; её геометрия не восстановлена.'});
-  const snapshot={protocol:TABLE_CONTENT_PROTOCOL,source:{documentId:document.id,clauseId:clause.id,clauseTextSha256:textHash(clause.text),clauseMetadataSha256:hash(clause),tableMetadataSha256:hash(clause.table),artifactManifestSha256:state?hash(state.manifest):null,kind:data.sourceKind,provenanceStatus:state&&data.sourceKind==='docling-table'?'native_json_bound_extraction_unverified':'legacy_extractor_metadata_unverified',...(clause.sourcePart?{sourcePart:clause.sourcePart}:{})},numRows:data.numRows,numCols:data.numCols,orientation:data.orientation,cells:data.cells,holes,pagePieces:data.pagePieces,diagnostics};
+  const snapshot={protocol:TABLE_CONTENT_PROTOCOL,source:{documentId:document.id,clauseId:clause.id,clauseTextSha256:textHash(clause.text),clauseMetadataSha256:hash(clause),tableMetadataSha256:hash(clause.table),artifactManifestSha256:state?hash(state.manifest):null,kind:data.sourceKind,provenanceStatus:data.sourceKind==='operator-reviewed-docling-table'?'operator_geometry_native_text_bound':state&&data.sourceKind==='docling-table'?'native_json_bound_extraction_unverified':'legacy_extractor_metadata_unverified',...(clause.sourcePart?{sourcePart:clause.sourcePart}:{})},numRows:data.numRows,numCols:data.numCols,orientation:data.orientation,cells:data.cells,holes,pagePieces:data.pagePieces,diagnostics};
   snapshot.geometrySha256=hash(geometry(snapshot));snapshot.sourceTableSha256=hash(payload(snapshot));return freeze(snapshot);
 }
 
@@ -115,6 +123,7 @@ export function renderTableContent(snapshot,textsById){
   let text='';const textSpans=[],generatedSpans=[];
   const generated=(value,kind)=>{if(!value)return;check(text.length+value.length<=TABLE_CONTENT_LIMITS.textCharacters,'Чистое представление таблицы превышает 180 000 символов.','TABLE_CONTENT_LIMIT');const start=text.length;text+=value;generatedSpans.push({start,end:text.length,kind});};
   const content=c=>{const start=text.length,value=texts.get(c.id);check(text.length+value.length<=TABLE_CONTENT_LIMITS.textCharacters,'Чистое представление таблицы превышает 180 000 символов.','TABLE_CONTENT_LIMIT');text+=value;textSpans.push({start,end:text.length,cellId:c.id,sourceSha256:c.sourceSha256,kind:value===c.sourceText?'source_text':'mapped_text'});};
+  if(snapshot.source.kind==='operator-reviewed-docling-table')generated('Таблица — объединения ячеек изменены оператором.','operator_geometry_notice');
   if(!list){for(const row of rows){if(row.row)generated('\n','row_separator');for(const slot of row.slots){if(slot.column)generated('\t','cell_separator');if(slot.kind==='cell')content(positions.get(slot.row+':'+slot.column));}}}
   else{
     const range=(a,b)=>b-a>1?`${a+1}–${b}`:`${a+1}`;

@@ -114,7 +114,13 @@ function tableContent(snapshot,translation) {
   const view=renderTableContent(snapshot,tableTexts(translation));
   // No inferred vertical spans, page joins, rotation or filled unknown holes.
   const canGrid=!snapshot.holes.length&&snapshot.pagePieces.length<=1&&['rot_0','unknown'].includes(snapshot.orientation)&&!snapshot.cells.some(c=>c.verticalMerge)&&snapshot.numCols<=10;
-  if(!canGrid)return paragraphs(view.text);
+  if(!canGrid){
+    // Generated coordinates belong with the following cell value. Use the
+    // renderer's exact spans, so source text that looks like a label is untouched.
+    const labels=new Set(view.generatedSpans.filter(span=>span.kind==='cell_label').map(span=>span.start));
+    let offset=0;
+    return view.text.split('\n').map(line=>{const keepNext=labels.has(offset);offset+=line.length+1;return p(line,{spacing:{after:90},...(keepNext?{keepNext:true}:{})});});
+  }
   const border={style:BorderStyle.SINGLE,size:4,color:'D9D9D9'};
   const cellsById=new Map(snapshot.cells.map(c=>[c.id,c]));
   let headerPrefix=true;

@@ -3,6 +3,7 @@
 import {sha256} from '@noble/hashes/sha2.js';
 import {bytesToHex} from '@noble/hashes/utils.js';
 import {validateDoclingDocument,createDoclingEvidenceValidator} from './document-ingestion.js';
+import {replayGeometryTable,validateTableGeometryRevision,TABLE_GEOMETRY_REVIEW_PROTOCOL} from './table-geometry-review.js';
 
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const copy=x=>JSON.parse(JSON.stringify(x));
@@ -28,7 +29,22 @@ export function validateSourceLineage(lineage,text,views){
 }
 
 /** Returns null for legacy documents; never changes their hash or schema. */
+let validationScope;
 export function sourceArtifactState(document){
+  // One synchronous replay may inspect the same immutable-in-this-call parent
+  // several times. Never cache admission across public calls / mutations.
+  const outer=validationScope===undefined;
+  if(outer)validationScope={done:new WeakMap(),pending:new WeakSet()};
+  const scope=validationScope;
+  try{
+    check(object(document),'Нужен документ.');
+    if(scope.done.has(document))return scope.done.get(document);
+    check(!scope.pending.has(document),'Циклическая ссылка на родительский документ.');
+    scope.pending.add(document);
+    const result=readSourceArtifactState(document);scope.done.set(document,result);return result;
+  }finally{if(object(document))scope.pending.delete(document);if(outer)validationScope=undefined;}
+}
+function readSourceArtifactState(document){
   check(object(document),'Нужен документ.');
   if(document.sourceArtifacts===undefined){check(!containsEvidence(document),'Native evidence осталось без исходного артефакта.');return null;}
   const artifacts=document.sourceArtifacts;
@@ -36,16 +52,17 @@ export function sourceArtifactState(document){
   let nativeViews;
   if(native){validateDoclingDocument(document);nativeViews=document.sourceBlocks.map(b=>({id:viewId(b.sourceEvidence),text:b.text,sourceEvidence:copy(b.sourceEvidence)}));}
   else{
-    check(({structured:'selected-source-structure','party-revision':'party-replacement','edit-revision':'selected-edit-revision','negotiation-revision':'selected-negotiation-revision'})[document.type]===document.provenance?.kind,'Неизвестный тип производного документа с native evidence.');
+    check(({structured:'selected-source-structure','party-revision':'party-replacement','edit-revision':'selected-edit-revision','negotiation-revision':'selected-negotiation-revision','table-geometry-revision':'table-geometry-review'})[document.type]===document.provenance?.kind,'Неизвестный тип производного документа с native evidence.');
     check(Array.isArray(document.sourceNativeViews)&&document.sourceNativeViews.length>0&&document.sourceNativeViews.length<=6000,'Производная редакция потеряла native views.');nativeViews=document.sourceNativeViews;
   }
-  const views=new Map();let chars=0;
+  const views=new Map(),geometryTables=new Map();let chars=0;
   for(const v of nativeViews){check(object(v)&&Object.keys(v).every(k=>['id','text','sourceEvidence'].includes(k))&&typeof v.text==='string'&&object(v.sourceEvidence)&&v.id===viewId(v.sourceEvidence)&&!views.has(v.id),'Повреждён или повторён native view.');chars+=v.text.length;check(chars<=1000000,'Native views превышают допустимый размер.');checkEvidence(v.sourceEvidence,{text:v.text});views.set(v.id,v);}
   if(!native){
     check(Array.isArray(document.sourceBlocks)&&Array.isArray(document.clauses),'Производная редакция потеряла исходные блоки.');
     const blocks=new Map();for(const b of document.sourceBlocks){check(object(b)&&typeof b.id==='string'&&!blocks.has(b.id)&&typeof b.text==='string'&&b.sourceEvidence===undefined,'Native evidence нельзя присвоить изменённому блоку как текущую цитату.');validateSourceLineage(b.sourceLineage,b.text,views);
       if(b.table!==undefined){
-        if(b.table.protocol==='docling-table/1'){check(b.legacyTableSource===undefined,'Docling table нельзя выдать за legacy metadata.');const spans=b.sourceLineage.spans,view=views.get(spans[0]?.viewId);let offset=0;check(view&&b.text===view.text&&spans.every(s=>{const ok=s.kind==='extracted_view'&&s.viewId===view.id&&s.nativeStart===offset;offset=s.nativeEnd;return ok;})&&offset===view.text.length,'Native ячейки нельзя сохранить как текущие после изменения текста таблицы.');checkEvidence(view.sourceEvidence,{text:b.text,table:b.table});}
+        if(b.table.protocol===TABLE_GEOMETRY_REVIEW_PROTOCOL){check(b.legacyTableSource===undefined,'Операторскую геометрию нельзя выдать за legacy metadata.');const replay=replayGeometryTable(b.table,views,checkEvidence,artifacts);check(b.text===replay.text&&same(b.sourceLineage,replay.sourceLineage),'Операторская таблица расходится с исходными текстами или подтверждённой геометрией.');geometryTables.set(b.id,replay);}
+        else if(b.table.protocol==='docling-table/1'){check(b.legacyTableSource===undefined,'Docling table нельзя выдать за legacy metadata.');const spans=b.sourceLineage.spans,view=views.get(spans[0]?.viewId);let offset=0;check(view&&b.text===view.text&&spans.every(s=>{const ok=s.kind==='extracted_view'&&s.viewId===view.id&&s.nativeStart===offset;offset=s.nativeEnd;return ok;})&&offset===view.text.length,'Native ячейки нельзя сохранить как текущие после изменения текста таблицы.');checkEvidence(view.sourceEvidence,{text:b.text,table:b.table});}
         else{const p=b.legacyTableSource;check(object(p)&&Object.keys(p).every(k=>['protocol','documentId','clauseId','textSha256','tableSha256','status'].includes(k))&&p.protocol==='legacy-table-parent/1'&&p.status==='legacy_extractor_metadata_unverified'&&typeof p.documentId==='string'&&typeof p.clauseId==='string'&&p.textSha256===hash(b.text)&&p.tableSha256===hash(b.table),'Изменены сохранённые метаданные legacy таблицы.');}
       }else check(b.legacyTableSource===undefined,'Legacy table metadata осталось после изменения/удаления таблицы.');
       blocks.set(b.id,b);
@@ -57,9 +74,10 @@ export function sourceArtifactState(document){
     // that evidence must still resolve; it does not authenticate new text.
     const scan=value=>{if(Array.isArray(value)){value.forEach(scan);return;}if(!object(value))return;for(const [k,v] of Object.entries(value)){if(k==='sourceEvidence')checkEvidence(v);else if(!['sourceArtifacts','sourceNativeViews'].includes(k))scan(v);}};
     scan(document);
+    if(document.type==='table-geometry-revision')validateTableGeometryRevision(document);
   }
   const manifest={protocol:'source-artifact-manifest/1',artifacts:artifacts.map(a=>({id:a.id,artifactSha256:a.artifactSha256,rawSha256:a.rawSha256,wireSha256:a.wire?.sha256??null,sourceFileSha256:a.sourceFileSha256,extractorVersion:a.extractorVersion})),nativeViews:nativeViews.map(v=>({id:v.id,textSha256:hash(v.text),evidenceSha256:hash(v.sourceEvidence)}))};
-  return {native,artifacts,nativeViews,views,manifest};
+  return {native,artifacts,nativeViews,views,manifest,geometryTables};
 }
 
 export function sourceLineageFor(block,state){
@@ -93,7 +111,7 @@ export function revisionSourceArtifacts(documents,clauses,parents,type){
     const current={...clean,sourceClauseId:original.id,sourceDocumentId:doc.id,kind,structureBlockId:id,sourceLineage:lineage,...(unchanged&&original.table?{table:copy(original.table)}:{})};
     // Preserve unchanged legacy geometry, but label its weaker provenance:
     // its parser metadata is not a Docling raw-cell attestation.
-    if(current.table&&current.table.protocol!=='docling-table/1')current.legacyTableSource=original.legacyTableSource?copy(original.legacyTableSource):{protocol:'legacy-table-parent/1',documentId:doc.id,clauseId:original.id,textSha256:hash(c.text),tableSha256:hash(current.table),status:'legacy_extractor_metadata_unverified'};
+    if(current.table&&!['docling-table/1',TABLE_GEOMETRY_REVIEW_PROTOCOL].includes(current.table.protocol))current.legacyTableSource=original.legacyTableSource?copy(original.legacyTableSource):{protocol:'legacy-table-parent/1',documentId:doc.id,clauseId:original.id,textSha256:hash(c.text),tableSha256:hash(current.table),status:'legacy_extractor_metadata_unverified'};
     blocks.push({id,kind,text:c.text,sourceLineage:copy(lineage),...(current.table?{table:copy(current.table)}:{}),...(current.legacyTableSource?{legacyTableSource:copy(current.legacyTableSource)}:{})});return current;
   });
   return {type,clauses:result,sourceBlocks:blocks,text:blocks.map(b=>b.text).join('\n\n'),sourceArtifacts:copy([...artifacts.values()]),sourceNativeViews:copy([...views.values()])};
