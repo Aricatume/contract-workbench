@@ -94,3 +94,24 @@ test('PDF text-layer extraction keeps line boundaries and reports no text for im
   assert.match(text, /1\. Поставка товара/); assert.match(text, /\n2\. Оплата/);
   assert.equal(extractPdfPageText([{ type: 'image' }]), '');
 });
+
+test('physical source blocks survive semantic preview merging and preserve every text newline', async () => {
+  const text = 'Поставка\n\nDelivery\n供货\n\nУсловия оплаты\nPayment terms';
+  const d = await parseFile(new File([text], 'multilingual.txt'));
+  assert.equal(d.sourceBlocks.map(block => block.text).join(''), text);
+  assert.equal(new Set(d.sourceBlocks.map(block => block.id)).size, d.sourceBlocks.length);
+  const doc = await parseFile(await docx(p('Поставка') + p('Delivery') + p('供货')));
+  assert.equal(doc.clauses.length, 1);
+  assert.deepEqual(doc.sourceBlocks.map(block => block.text), ['Поставка', 'Delivery', '供货']);
+});
+
+test('a nested table span or merge cannot change the outer cell coordinates', async () => {
+  const nested = '<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/><w:vMerge w:val="restart"/></w:tcPr>' + p('Внутри') + '</w:tc></w:tr></w:tbl>';
+  const outer = '<w:tbl><w:tr><w:tc>' + p('Слева') + nested + '</w:tc><w:tc>' + p('Справа') + '</w:tc></w:tr></w:tbl>';
+  const d = await parseFile(await docx(outer));
+  const cells = d.sourceBlocks[0].table.rows[0].cells;
+  assert.equal(cells[0].columnSpan, 1);
+  assert.equal(cells[0].verticalMerge, null);
+  assert.equal(cells[1].column, 2);
+  assert.ok(cells[0].text.includes('Внутри'));
+});

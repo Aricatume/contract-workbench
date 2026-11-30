@@ -101,6 +101,9 @@ export async function listModels(input, {signal} = {}) {
 }
 export async function complete(input, messages, {signal, maxTokens=6000, responseFormat, thinking=false} = {}) {
   const settings = validateSettings(input);
+  const schema=responseFormat&&typeof responseFormat==='object'?responseFormat:null;
+  if(schema&&(Array.isArray(schema)||schema.type!=='object'||new TextEncoder().encode(JSON.stringify(schema)).length>24000))throw new Error('Некорректная или слишком большая схема ответа модели.');
+  if(schema&&settings.provider==='openrouter')throw new Error('Этот структурный разбор требует локального сервера модели.');
   if (!settings.model) throw new Error('Выберите модель.');
   if (new TextEncoder().encode(JSON.stringify(messages)).length > MAX_INPUT_BYTES) throw new Error('Контекст превышает 24 000 байт UTF-8. Текст не обрезался; сократите указания или разделите документ.');
   const tokenLimit = Number.isFinite(maxTokens) ? Math.max(128,Math.min(6000,Math.floor(maxTokens))) : 6000;
@@ -116,11 +119,13 @@ export async function complete(input, messages, {signal, maxTokens=6000, respons
     // Some completion-only models reject even think:false. Preserve the legacy
     // request shape only when tags do not declare capabilities.
     if(!capabilitiesKnown||supportsThinking)body.think=thinking===true;
-    if (responseFormat==='json') body.format='json';
+    if (schema) body.format=schema;
+    else if (responseFormat==='json') body.format='json';
   } else if(settings.provider==='openai'){
     if(thinking)throw new Error('Отдельный режим рассуждения доступен только через Ollama.');
     body={model:settings.model,messages,stream:false,temperature:0.1,presence_penalty:0,frequency_penalty:0,max_tokens:tokenLimit};
-    if(responseFormat==='json')body.response_format={type:'json_object'};
+    if(schema)body.response_format={type:'json_schema',json_schema:{name:'contract_structure',strict:true,schema}};
+    else if(responseFormat==='json')body.response_format={type:'json_object'};
   } else {
     if (!settings.apiKey) throw new Error('Введите свой ключ OpenRouter.');
     if (!(settings.model.endsWith(':free') || settings.model === 'openrouter/free')) throw new Error('В этой версии доступны только бесплатные варианты OpenRouter.');

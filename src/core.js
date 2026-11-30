@@ -1,5 +1,6 @@
 // Reuse the reviewed contract engine/guards; the build redirects only its LLM transport.
 export { parseFile, segmentText, extractPdfPageText } from './documents.js';
+export { prepareStructure, analyzeStructure, materializeSourceDocument } from '../core/contract-structure.js';
 export { runJob, validateJobInput } from '../core/engine.js';
 export { deriveRevision } from '../core/revisions.js';
 export { applyTranslationReview, validateTranslationReview, reviewedTranslations, translationReviewSummary } from '../core/translation-review.js';

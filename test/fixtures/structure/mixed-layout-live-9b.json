@@ -1,0 +1,239 @@
+{
+  "provenance": {
+    "kind": "actual local model output on synthetic input",
+    "model": "qwen3.5:9b",
+    "thinking": false,
+    "capturedAt": "2026-11-30",
+    "protocol": "contract-structure/1",
+    "coreSha256": "59c0d5d022acb128554b28a8a7ee3073914bb03cf5657ea276160f107acf9604",
+    "response1Sha256": "c1bffe487db79f1e7ffca48bada42cb2302aa1334480c123218c03df4f2650ad",
+    "response2Sha256": "7b1aa4fd9e655bc8848d0a7b56888c5ff9b5eb6c5990778f18855c0aed35bb74"
+  },
+  "document": {
+    "id": "mixed-layout",
+    "name": "Synthetic unnumbered and inline clauses",
+    "sourceBlocks": [
+      {
+        "id": "b1",
+        "kind": "paragraph",
+        "text": "SUPPLY AGREEMENT"
+      },
+      {
+        "id": "b2",
+        "kind": "paragraph",
+        "text": "DELIVERY\nThe Seller delivers the goods within thirty days."
+      },
+      {
+        "id": "b3",
+        "kind": "paragraph",
+        "text": "The period starts when the Seller receives the advance payment."
+      },
+      {
+        "id": "b4",
+        "kind": "paragraph",
+        "text": "PAYMENT: The Buyer pays 30% in advance. INSPECTION: The Buyer may inspect the goods within five days after delivery."
+      },
+      {
+        "id": "b5",
+        "kind": "paragraph",
+        "text": "APPENDIX A — SPECIFICATION"
+      },
+      {
+        "id": "b6",
+        "kind": "paragraph",
+        "text": "Valves, model V-10, quantity 100 units."
+      },
+      {
+        "id": "b7",
+        "kind": "paragraph",
+        "text": "SELLER: Example Ltd. Signature: ______. BUYER: Sample LLC. Signature: ______."
+      }
+    ],
+    "clauses": [
+      {
+        "id": "clause-0",
+        "number": "§0",
+        "text": "SUPPLY AGREEMENT"
+      },
+      {
+        "id": "clause-1",
+        "number": "§1",
+        "text": "DELIVERY\nThe Seller delivers the goods within thirty days."
+      },
+      {
+        "id": "clause-2",
+        "number": "§2",
+        "text": "The period starts when the Seller receives the advance payment."
+      },
+      {
+        "id": "clause-3",
+        "number": "§3",
+        "text": "PAYMENT: The Buyer pays 30% in advance. INSPECTION: The Buyer may inspect the goods within five days after delivery."
+      },
+      {
+        "id": "clause-4",
+        "number": "§4",
+        "text": "APPENDIX A — SPECIFICATION"
+      },
+      {
+        "id": "clause-5",
+        "number": "§5",
+        "text": "Valves, model V-10, quantity 100 units."
+      },
+      {
+        "id": "clause-6",
+        "number": "§6",
+        "text": "SELLER: Example Ltd. Signature: ______. BUYER: Sample LLC. Signature: ______."
+      }
+    ]
+  },
+  "partitionReply": {
+    "partitions": {
+      "F1": {
+        "units": [
+          {
+            "startAnchor": "SUPPLY AGREEMENT",
+            "kind": "heading",
+            "language": "en",
+            "uncertainty": []
+          }
+        ]
+      },
+      "F2": {
+        "units": [
+          {
+            "startAnchor": "DELIVERY\nThe Seller delivers the goods within thirty days.",
+            "kind": "clause",
+            "language": "en",
+            "uncertainty": []
+          }
+        ]
+      },
+      "F3": {
+        "units": [
+          {
+            "startAnchor": "The period starts when the Seller receives the advance payment.",
+            "kind": "clause",
+            "language": "en",
+            "uncertainty": []
+          }
+        ]
+      },
+      "F4": {
+        "units": [
+          {
+            "startAnchor": "PAYMENT: The Buyer pays 30% in advance.",
+            "kind": "clause",
+            "language": "en",
+            "uncertainty": []
+          },
+          {
+            "startAnchor": " INSPECTION: The Buyer may inspect the goods within five days after delivery.",
+            "kind": "clause",
+            "language": "en",
+            "uncertainty": []
+          }
+        ]
+      },
+      "F5": {
+        "units": [
+          {
+            "startAnchor": "APPENDIX A — SPECIFICATION",
+            "kind": "heading",
+            "language": "en",
+            "uncertainty": []
+          }
+        ]
+      },
+      "F6": {
+        "units": [
+          {
+            "startAnchor": "Valves, model V-10, quantity 100 units.",
+            "kind": "clause",
+            "language": "en",
+            "uncertainty": []
+          }
+        ]
+      },
+      "F7": {
+        "units": [
+          {
+            "startAnchor": "SELLER: Example Ltd. Signature: ______.",
+            "kind": "signature",
+            "language": "en",
+            "uncertainty": []
+          },
+          {
+            "startAnchor": " BUYER: Sample LLC. Signature: ______.",
+            "kind": "signature",
+            "language": "en",
+            "uncertainty": []
+          }
+        ]
+      }
+    },
+    "unresolved": []
+  },
+  "relationshipReply": {
+    "links": [
+      {
+        "type": "continuation",
+        "from": "S2",
+        "to": "S3",
+        "reason": "The delivery obligation in S2 is immediately followed by the timing condition for the delivery period in S3, forming a single logical provision.",
+        "evidence": [
+          {
+            "segmentId": "S2",
+            "quote": "DELIVERY\nThe Seller delivers the goods within thirty days."
+          },
+          {
+            "segmentId": "S3",
+            "quote": "The period starts when the Seller receives the advance payment."
+          }
+        ]
+      },
+      {
+        "type": "continuation",
+        "from": "S4",
+        "to": "S5",
+        "reason": "The payment term in S4 is followed by the inspection term in S5, which are distinct independent clauses under the same unit ID U4, but structurally adjacent in the provided excerpt list.",
+        "evidence": [
+          {
+            "segmentId": "S4",
+            "quote": "PAYMENT: The Buyer pays 30% in advance."
+          },
+          {
+            "segmentId": "S5",
+            "quote": " INSPECTION: The Buyer may inspect the goods within five days after delivery."
+          }
+        ]
+      }
+    ],
+    "unresolved": []
+  },
+  "audit": {
+    "scope": "Live synthetic mixed-layout semantic audit, qwen3.5:9b, thinking false; R5 portable core",
+    "coreSha256": "59c0d5d022acb128554b28a8a7ee3073914bb03cf5657ea276160f107acf9604",
+    "source": "input.json",
+    "elapsedMs": 84415,
+    "sourceCoverage": "PASS",
+    "semanticStatus": "FAIL",
+    "findings": [
+      {
+        "check": "independent payment and inspection conditions inside one physical paragraph",
+        "partition": "PASS: separate exact S4 and S5",
+        "reconciliation": "FAIL: L2 proposes continuation based on adjacency, despite its own reason calling them independent clauses"
+      },
+      {
+        "check": "delivery condition spans physical paragraph boundary",
+        "result": "PASS: S2 to S3 continuation"
+      },
+      {
+        "check": "headings and appendix hierarchy",
+        "result": "NOT ESTABLISHED: headings recognized, no parent links proposed"
+      }
+    ],
+    "application": "Links require explicit acceptance; no automatic continuation merge or original-document mutation occurred.",
+    "generalization": "This one controlled input does not establish reliability across contract layouts."
+  }
+}

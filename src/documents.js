@@ -19,6 +19,18 @@ function cleanText(text) {
   return cleaned;
 }
 
+// Physical input elements are kept separately from the legacy clause preview.
+// A newline/Word paragraph is evidence about layout, not a semantic boundary.
+export function sourceBlocksFromText(text, metadata = {}) {
+  return cleanText(text).split(/(\n+)/).filter(Boolean).map((part, index) => ({
+    ...metadata, id: `source-block-${index + 1}`, kind: /^\n+$/.test(part) ? 'spacing' : 'paragraph', text: part
+  }));
+}
+
+function identifySourceBlocks(blocks) {
+  return blocks.map((block, index) => ({ ...block, id: `source-block-${index + 1}` }));
+}
+
 function splitLong(text) {
   const parts = [];
   let remaining = text;
@@ -85,6 +97,7 @@ function markupDocument(source, html = false) {
 const local = node => node.localName || node.nodeName?.split(':').pop();
 const elements = node => Array.from(node.childNodes || []).filter(child => child.nodeType === 1);
 const attr = (node, name) => node.getAttribute(`w:${name}`) || node.getAttribute(name);
+const property = (node, container, name) => elements(elements(node).find(child => local(child) === container) || {}).find(child => local(child) === name);
 function descendants(node, name) { return Array.from(node.getElementsByTagName('*')).filter(child => local(child) === name); }
 function integer(value, fallback = 1) { const parsed = Number(value); return Number.isInteger(parsed) && parsed > 0 && parsed <= 1000 ? parsed : fallback; }
 
@@ -159,12 +172,12 @@ function structureReader({ html = false, warnings }) {
       const cellNodes = [];
       function collectCells(parent) { for (const child of elements(parent)) { if ((html ? ['td', 'th'] : ['tc']).includes(local(child))) cellNodes.push(child); else if (!['tr', 'tbl', 'table'].includes(local(child))) collectCells(child); } }
       collectCells(row);
-      let column = html ? 1 : integer(attr(descendants(row, 'gridBefore')[0] || { getAttribute() { return ''; } }, 'val'), 0) + 1;
+      let column = html ? 1 : integer(attr(property(row, 'trPr', 'gridBefore') || { getAttribute() { return ''; } }, 'val'), 0) + 1;
       const cells = cellNodes.map(cell => {
         if (html) while ((occupiedUntil.get(column) || 0) > rowIndex) column++;
-        const columnSpan = html ? integer(cell.getAttribute('colspan')) : integer(attr(descendants(cell, 'gridSpan')[0] || { getAttribute() { return ''; } }, 'val'));
+        const columnSpan = html ? integer(cell.getAttribute('colspan')) : integer(attr(property(cell, 'tcPr', 'gridSpan') || { getAttribute() { return ''; } }, 'val'));
         const rowSpan = html ? integer(cell.getAttribute('rowspan')) : 1;
-        const merge = !html && descendants(cell, 'vMerge')[0];
+        const merge = !html && property(cell, 'tcPr', 'vMerge');
         const childBlocks = blocks(cell, depth + 1);
         const text = childBlocks.map(block => block.text).join('\n').trim();
         const sourceText = childBlocks.map(block => block.sourceText).join('\n').trim();
@@ -312,7 +325,7 @@ async function readPdf(bytes, warnings, signal) {
   try {
     const pdf = await loading.promise;
     if (pdf.numPages > 150) throw new Error('PDF длиннее 150 страниц. Разделите его на части.');
-    const clauses = []; let count = 0;
+    const clauses = [], sourceBlocks = []; let count = 0;
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       abortIfNeeded(signal);
       const page = await pdf.getPage(pageNumber);
@@ -322,11 +335,12 @@ async function readPdf(bytes, warnings, signal) {
       if (!text) throw new Error(`На странице ${pageNumber} нет извлекаемого текста. Выполните OCR или удалите пустую страницу и загрузите PDF снова.`);
       count += text.length;
       if (count > MAX_TEXT) throw new Error('PDF содержит больше 180 000 символов.');
+      sourceBlocks.push({ kind: 'page', text, sourcePage: pageNumber, readingOrder: 'text-layer-unverified' });
       clauses.push(...segmentText(text).map(clause => ({ ...clause, sourcePage: pageNumber })));
       page.cleanup();
     }
     warnings.push('PDF прочитан из текстового слоя без OCR. Порядок колонок, таблицы и подписи не восстанавливаются достоверно: сверяйте оригинал. Номер страницы сохранён для каждого фрагмента; пункты на границах страниц могут быть разделены.');
-    return clauses.map((clause, index) => ({ ...clause, id: `clause-${index + 1}`, number: clause.number.startsWith('§') ? `§${index + 1}` : clause.number }));
+    return { clauses: clauses.map((clause, index) => ({ ...clause, id: `clause-${index + 1}`, number: clause.number.startsWith('§') ? `§${index + 1}` : clause.number })), sourceBlocks: identifySourceBlocks(sourceBlocks) };
   } catch (error) {
     abortIfNeeded(signal);
     if (/password/i.test(error.message)) throw new Error('PDF защищён паролем. Загрузите незашифрованную копию.');
@@ -344,17 +358,21 @@ export async function parseFile(file, { signal } = {}) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   abortIfNeeded(signal);
   if (bytes.length > MAX_FILE_BYTES) throw new Error('Максимальный размер файла — 12 МБ.');
-  const warnings = []; let clauses;
+  const warnings = []; let clauses, sourceBlocks;
   if (extension === '.txt' || extension === '.md') {
     let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { throw new Error('Текстовый файл должен быть в UTF-8. Пересохраните его и загрузите снова.'); }
     clauses = segmentText(text);
-  } else if (extension === '.docx') clauses = segmentBlocks(await readDocx(bytes, warnings, signal));
-  else clauses = await readPdf(bytes, warnings, signal);
+    sourceBlocks = sourceBlocksFromText(text);
+  } else if (extension === '.docx') {
+    const blocks = await readDocx(bytes, warnings, signal);
+    clauses = segmentBlocks(blocks);
+    sourceBlocks = identifySourceBlocks(blocks);
+  } else ({ clauses, sourceBlocks } = await readPdf(bytes, warnings, signal));
   abortIfNeeded(signal);
   const text = clauses.map(clause => clause.text).join('\n\n');
   if (text.length > MAX_TEXT || clauses.length > 600) throw new Error('Документ превышает 180 000 символов или 600 фрагментов. Разделите его на части.');
   if (clauses.some(clause => /\(\d+\/\d+\)$/.test(clause.number))) warnings.push('Длинные пункты разделены на части; все части сохранены. Проверяйте их вместе.');
-  return { id: globalThis.crypto.randomUUID(), name, text, clauses, warnings, type: extension.slice(1), createdAt: new Date().toISOString() };
+  return { id: globalThis.crypto.randomUUID(), name, text, clauses, sourceBlocks, warnings, type: extension.slice(1), createdAt: new Date().toISOString() };
 }
 

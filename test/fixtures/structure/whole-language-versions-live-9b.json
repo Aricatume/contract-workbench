@@ -1,0 +1,264 @@
+{
+  "provenance": {
+    "kind": "actual local model output on synthetic input",
+    "model": "qwen3.5:9b",
+    "thinking": false,
+    "capturedAt": "2026-11-30",
+    "protocol": "contract-structure/1",
+    "coreSha256": "59c0d5d022acb128554b28a8a7ee3073914bb03cf5657ea276160f107acf9604",
+    "response1Sha256": "0c7758e5c68998b76c072c22dcb219d7cf4c7948e2ad01abae775f22eee93f4a",
+    "response2Sha256": "90687bdc882640fc153b061d9ec7a3a5a5d28e279ba7cfdb586570e6f5dcc2b1"
+  },
+  "document": {
+    "id": "whole-language-versions",
+    "name": "Synthetic whole RU then EN then ZH versions",
+    "sourceBlocks": [
+      {
+        "id": "b1",
+        "kind": "paragraph",
+        "text": "1. Поставка товара — в течение 30 дней после аванса."
+      },
+      {
+        "id": "b4",
+        "kind": "paragraph",
+        "text": "2. Покупатель оплачивает 30% авансом; 70% после приёмки."
+      },
+      {
+        "id": "b2",
+        "kind": "paragraph",
+        "text": "1. Delivery is due within 30 days after advance payment."
+      },
+      {
+        "id": "b5",
+        "kind": "paragraph",
+        "text": "2. The Buyer pays 30% in advance and 70% after acceptance."
+      },
+      {
+        "id": "b3",
+        "kind": "paragraph",
+        "text": "1. 货物应在收到预付款后30天内交付。"
+      },
+      {
+        "id": "b6",
+        "kind": "paragraph",
+        "text": "2. 买方预付30%，验收后支付70%。"
+      }
+    ],
+    "clauses": [
+      {
+        "id": "clause-0",
+        "number": "§0",
+        "text": "1. Поставка товара — в течение 30 дней после аванса."
+      },
+      {
+        "id": "clause-1",
+        "number": "§1",
+        "text": "2. Покупатель оплачивает 30% авансом; 70% после приёмки."
+      },
+      {
+        "id": "clause-2",
+        "number": "§2",
+        "text": "1. Delivery is due within 30 days after advance payment."
+      },
+      {
+        "id": "clause-3",
+        "number": "§3",
+        "text": "2. The Buyer pays 30% in advance and 70% after acceptance."
+      },
+      {
+        "id": "clause-4",
+        "number": "§4",
+        "text": "1. 货物应在收到预付款后30天内交付。"
+      },
+      {
+        "id": "clause-5",
+        "number": "§5",
+        "text": "2. 买方预付30%，验收后支付70%。"
+      }
+    ]
+  },
+  "partitionReply": {
+    "partitions": {
+      "F1": {
+        "units": [
+          {
+            "startAnchor": "1. Поставка товара — в течение 30 дней после аванса.",
+            "kind": "clause",
+            "language": "ru",
+            "uncertainty": []
+          }
+        ]
+      },
+      "F2": {
+        "units": [
+          {
+            "startAnchor": "2. Покупатель оплачивает 30% авансом; 70% после приёмки.",
+            "kind": "clause",
+            "language": "ru",
+            "uncertainty": []
+          }
+        ]
+      },
+      "F3": {
+        "units": [
+          {
+            "startAnchor": "1. Delivery is due within 30 days after advance payment.",
+            "kind": "clause",
+            "language": "en",
+            "uncertainty": []
+          }
+        ]
+      },
+      "F4": {
+        "units": [
+          {
+            "startAnchor": "2. The Buyer pays 30% in advance and 70% after acceptance.",
+            "kind": "clause",
+            "language": "en",
+            "uncertainty": []
+          }
+        ]
+      },
+      "F5": {
+        "units": [
+          {
+            "startAnchor": "1. 货物应在收到预付款后30天内交付。",
+            "kind": "clause",
+            "language": "zh",
+            "uncertainty": []
+          }
+        ]
+      },
+      "F6": {
+        "units": [
+          {
+            "startAnchor": "2. 买方预付30%，验收后支付70%。",
+            "kind": "clause",
+            "language": "zh",
+            "uncertainty": []
+          }
+        ]
+      }
+    },
+    "unresolved": []
+  },
+  "relationshipReply": {
+    "links": [
+      {
+        "type": "parent",
+        "from": "S1",
+        "to": "S3",
+        "reason": "The Russian clause (S1) and English clause (S3) express the identical delivery obligation in different languages, forming a parallel language version of the same contractual unit.",
+        "evidence": [
+          {
+            "segmentId": "S1",
+            "quote": "1. Поставка товара — в течение 30 дней после аванса."
+          },
+          {
+            "segmentId": "S3",
+            "quote": "1. Delivery is due within 30 days after advance payment."
+          }
+        ]
+      },
+      {
+        "type": "parent",
+        "from": "S2",
+        "to": "S4",
+        "reason": "The Russian clause (S2) and English clause (S4) express the identical payment schedule obligation in different languages, forming a parallel language version of the same contractual unit.",
+        "evidence": [
+          {
+            "segmentId": "S2",
+            "quote": "2. Покупатель оплачивает 30% авансом; 70% после приёмки."
+          },
+          {
+            "segmentId": "S4",
+            "quote": "2. The Buyer pays 30% in advance and 70% after acceptance."
+          }
+        ]
+      },
+      {
+        "type": "parent",
+        "from": "S5",
+        "to": "S3",
+        "reason": "The Chinese clause (S5) and English clause (S3) express the identical delivery obligation in different languages, forming a parallel language version of the same contractual unit.",
+        "evidence": [
+          {
+            "segmentId": "S5",
+            "quote": "1. 货物应在收到预付款后30天内交付。"
+          },
+          {
+            "segmentId": "S3",
+            "quote": "1. Delivery is due within 30 days after advance payment."
+          }
+        ]
+      },
+      {
+        "type": "parent",
+        "from": "S6",
+        "to": "S4",
+        "reason": "The Chinese clause (S6) and English clause (S4) express the identical payment schedule obligation in different languages, forming a parallel language version of the same contractual unit.",
+        "evidence": [
+          {
+            "segmentId": "S6",
+            "quote": "2. 买方预付30%，验收后支付70%。"
+          },
+          {
+            "segmentId": "S4",
+            "quote": "2. The Buyer pays 30% in advance and 70% after acceptance."
+          }
+        ]
+      },
+      {
+        "type": "parent",
+        "from": "S1",
+        "to": "S5",
+        "reason": "The Russian clause (S1) and Chinese clause (S5) express the identical delivery obligation in different languages, forming a parallel language version of the same contractual unit.",
+        "evidence": [
+          {
+            "segmentId": "S1",
+            "quote": "1. Поставка товара — в течение 30 дней после аванса."
+          },
+          {
+            "segmentId": "S5",
+            "quote": "1. 货物应在收到预付款后30天内交付。"
+          }
+        ]
+      },
+      {
+        "type": "parent",
+        "from": "S2",
+        "to": "S6",
+        "reason": "The Russian clause (S2) and Chinese clause (S6) express the identical payment schedule obligation in different languages, forming a parallel language version of the same contractual unit.",
+        "evidence": [
+          {
+            "segmentId": "S2",
+            "quote": "2. Покупатель оплачивает 30% авансом; 70% после приёмки."
+          },
+          {
+            "segmentId": "S6",
+            "quote": "2. 买方预付30%，验收后支付70%。"
+          }
+        ]
+      }
+    ],
+    "unresolved": []
+  },
+  "audit": {
+    "scope": "Live synthetic whole RU then EN then ZH versions, 2 provisions each; qwen3.5:9b, thinking false",
+    "coreSha256": "59c0d5d022acb128554b28a8a7ee3073914bb03cf5657ea276160f107acf9604",
+    "status": "FAIL",
+    "elapsedMs": 150430,
+    "error": "STRUCTURE_HIERARCHY",
+    "finding": "All six proposed edges are typed parent although their explanations explicitly describe parallel language versions. Multiple parents are rejected by graph validation.",
+    "relationshipTypes": [
+      "parent",
+      "parent",
+      "parent",
+      "parent",
+      "parent",
+      "parent"
+    ],
+    "documentApplied": false,
+    "interpretation": "Splitting relation families into dedicated contracts is a design hypothesis to test; this result does not prove that it will improve model quality."
+  }
+}

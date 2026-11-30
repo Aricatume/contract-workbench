@@ -48,6 +48,17 @@ function validateDocument(document){
     ids.add(clause.id);chars+=clause.text.length;
   }
   if(chars>180000)fail('Сохранённый документ превышает предел размера.');
+  if(document.sourceBlocks!==undefined){
+    if(!Array.isArray(document.sourceBlocks)||!document.sourceBlocks.length||document.sourceBlocks.length>6000)fail('Повреждены исходные элементы документа.');
+    const sourceIds=new Set();let sourceChars=0;
+    for(const block of document.sourceBlocks){
+      if(!object(block)||!id(block.id)||sourceIds.has(block.id)||typeof block.kind!=='string'||!block.kind||block.kind.length>50||typeof block.text!=='string')fail('Повреждены исходные элементы документа.');
+      if(block.sourcePage!==undefined&&(!Number.isInteger(block.sourcePage)||block.sourcePage<1||block.sourcePage>150))fail('Повреждена ссылка на страницу исходника.');
+      if(block.sourcePart!==undefined&&(typeof block.sourcePart!=='string'||block.sourcePart.length>300))fail('Повреждена ссылка на часть исходника.');
+      sourceIds.add(block.id);sourceChars+=block.text.length;
+    }
+    if(sourceChars>180000)fail('Исходные элементы документа превышают предел размера.');
+  }
   return chars;
 }
 

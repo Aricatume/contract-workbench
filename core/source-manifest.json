@@ -55,10 +55,18 @@
     },
     {
       "path": "core/workspace-validation.js",
-      "sha256": "dd3cb0202a51e40ba833ca2e4bcb7f61369327ddea70e46d422deb982211d0e6",
-      "previousBrowserSha256": "5125f051fe2838cf55b646561dcd4ce8cc777b9f2535b8e607f66f580d0739ce",
+      "sha256": "53c674e82f95da2964c5f51a6e2ddca58a15157d92e861132c2e57277d496600",
+      "previousBrowserSha256": "dd3cb0202a51e40ba833ca2e4bcb7f61369327ddea70e46d422deb982211d0e6",
       "portChanges": [
-        "Pure browser workspace validator retains existing source/review/packet guards and single-task groups. Optional legalSource now validates legal-task-only, bounded strict fields, loopback-only origin and paired valid verification timestamp/corpus version; rejects credential fields before project sanitization. Imported provenance is descriptive metadata, never connection authorization or semantic verification."
+        "Pure browser workspace validator retains existing source/review/packet guards and single-task groups. Optional legalSource now validates legal-task-only, bounded strict fields, loopback-only origin and paired valid verification timestamp/corpus version; rejects credential fields before project sanitization. Imported provenance is descriptive metadata, never connection authorization or semantic verification.",
+        "Retains bounded physical sourceBlocks, unique source IDs and page/part references for an explicit local-model structure review before translation."
+      ]
+    },
+    {
+      "path": "core/contract-structure.js",
+      "sha256": "59c0d5d022acb128554b28a8a7ee3073914bb03cf5657ea276160f107acf9604",
+      "portChanges": [
+        "New portable draft structure mapper shared with the local app. Explicit local model, bounded exact-anchor partition and one visible format repair, complete extracted-source coverage, windowed relationship proposals, and reviewed projection to a new document. Semantic accuracy and distant multilingual alignment are not established."
       ]
     }
   ]

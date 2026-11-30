@@ -4,6 +4,16 @@ import {validateSettings,listModels,complete} from '../src/transport.js';
 import {withoutCredentials} from '../src/storage.js';
 import {createHash,randomBytes} from '../src/crypto.js';
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
+test('structured response schemas reach only explicit local model transports',async t=>{
+ const before=globalThis.fetch,calls=[];t.after(()=>{globalThis.fetch=before;});
+ const schema={type:'object',properties:{fragments:{type:'array',items:{type:'string'}}},required:['fragments'],additionalProperties:false};
+ globalThis.fetch=async(url,init)=>{calls.push({url,init});return reply(url.endsWith('/api/tags')?{models:[{name:'local'}]}:url.endsWith('/api/chat')?{done:true,done_reason:'stop',message:{content:'{"fragments":[]}'}}:{choices:[{finish_reason:'stop',message:{content:'{"fragments":[]}'}}]});};
+ await complete({provider:'ollama',model:'local'},[],{responseFormat:schema});
+ assert.deepEqual(JSON.parse(calls.at(-1).init.body).format,schema);
+ await complete({provider:'openai',baseUrl:'http://127.0.0.1:1234',model:'local'},[],{responseFormat:schema});
+ assert.deepEqual(JSON.parse(calls.at(-1).init.body).response_format,{type:'json_schema',json_schema:{name:'contract_structure',strict:true,schema}});
+ const count=calls.length;await assert.rejects(complete({provider:'openrouter',model:'x:free',apiKey:'test'},[],{responseFormat:schema}),/локального/);assert.equal(calls.length,count);
+});
 test('only loopback Ollama or the fixed cloud endpoint receive requests',()=>{
  for(const baseUrl of ['http://192.168.1.2:11434','http://example.com','http://127.0.0.1:11434@evil.test','http://localhost:11434/private','http://localhost:11434/?key=x']) assert.throws(()=>validateSettings({provider:'ollama',baseUrl}));
  assert.throws(()=>validateSettings({provider:'openrouter',baseUrl:'https://evil.test',apiKey:'sentinel'}));
