@@ -17,3 +17,13 @@ test('cell editor returns exact identity coverage, preserves untouched same-valu
  changed.value='125.00';changed.events.input();assert.equal(updates.at(-1),null);assert.deepEqual(snapshot,before);assert.deepEqual(tableCells,cells());
  const disabled=renderTableTranslationEditor({dom:dom(),snapshot,cells:cells(),idPrefix:'locked',disabled:true,onChange(){}});assert.ok(all(disabled).filter(n=>n.tagName==='TEXTAREA').every(n=>n.disabled));
 });
+test('archive warnings identify affected cells without hiding source or blocking the per-cell editor',()=>{
+ const tableCells=cells(),before=JSON.stringify(tableCells),diagnostics=[{cellId:'header',rule:'name',message:'Имя требует проверки <script>'}];
+ const view=renderTableValues(dom(),snapshot,tableCells,diagnostics),nodes=all(view);
+ assert.ok(nodes.some(n=>n.textContent.includes('исправьте отмеченные ячейки')));
+ assert.ok(nodes.some(n=>n.textContent==='Имя требует проверки <script>'));assert.ok(!nodes.some(n=>n.tagName==='SCRIPT'));
+ assert.ok(nodes.some(n=>n.textContent==='Price <script>'));assert.equal(nodes.filter(n=>n.textContent==='125.00').length,2);
+ const editor=renderTableTranslationEditor({dom:dom(),snapshot,cells:tableCells,idPrefix:'archive',onChange(){}});
+ assert.equal(all(editor).filter(n=>n.tagName==='TEXTAREA'&&n.dataset.tableCellId&&!n.disabled).length,4);
+ assert.equal(JSON.stringify(tableCells),before);
+});

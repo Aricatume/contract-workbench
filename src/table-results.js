@@ -13,9 +13,10 @@ function valuesFor(snapshot,cells){
 }
 function explainHoles(dom,snapshot,container){if(snapshot.holes?.length)container.append(element(dom,'p','В извлечении есть незаполненные позиции. Их содержимое не установлено; перевод не восстанавливает его автоматически.','notice warning'));}
 
-export function renderTableValues(dom,snapshot,cells){
+export function renderTableValues(dom,snapshot,cells,reviewDiagnostics=[]){
  const values=valuesFor(snapshot,cells),container=element(dom,'div',undefined,'table-values');explainHoles(dom,snapshot,container);
- for(const cell of snapshot.cells){const item=element(dom,'div',undefined,'table-value');item.append(element(dom,'strong',coordinate(cell),'table-cell-coordinate'));const text=values.get(cell.id);item.append(element(dom,'div',text===''?'[Пустая ячейка]':text,'table-cell-text'+(text===''?' muted':'')));container.append(item);}return container;
+ if(reviewDiagnostics.length)container.append(element(dom,'p','Сохранённый перевод требует проверки. Исходный ответ сохранён; исправьте отмеченные ячейки перед скачиванием договора.','notice warning'));
+ for(const cell of snapshot.cells){const item=element(dom,'div',undefined,'table-value');item.append(element(dom,'strong',coordinate(cell),'table-cell-coordinate'));const text=values.get(cell.id);item.append(element(dom,'div',text===''?'[Пустая ячейка]':text,'table-cell-text'+(text===''?' muted':'')));for(const issue of reviewDiagnostics.filter(issue=>issue.cellId===cell.id))item.append(element(dom,'p',issue.message,'notice warning'));container.append(item);}return container;
 }
 
 export function renderTableTranslationEditor({dom,snapshot,cells,originalCells,draft,savedReason='',idPrefix,disabled=false,onChange}){

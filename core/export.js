@@ -2,7 +2,7 @@ import {validateRequestTerminology} from './terminology-request.js';
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, HeadingLevel, AlignmentType, Footer, PageNumber, BorderStyle } from 'docx';
 import { readTableContent, renderTableContent } from './table-content.js';
 import { validateTableTranslation } from './table-translation.js';
-import { reviewedTranslations, translationReviewSummary, validateTranslationReview } from './translation-review.js';
+import { reviewedTranslations, translationReviewSummary, validateTranslationReview, translationArchiveDiagnostics } from './translation-review.js';
 
 const TASK_NAMES = { translate: 'Перевод', risks: 'Риски', suggest: 'Предложения правок', edit: 'Правки пользователя', compare: 'Сравнение договоров', merge: 'Переговорная редакция', compliance: 'Разбор по валютным нормам', codes: 'Подготовка кодов и документов' };
 const contractReviewNotice = job => job.translationReview ? ['Перевод включает редакторские исправления; исходные ответы и история доступны в JSON-выгрузке.'] : [];
@@ -53,6 +53,7 @@ function warningList(job) {
     ...(job.status !== 'completed' ? ['НЕПОЛНЫЙ РЕЗУЛЬТАТ: обработка не завершена. В выгрузке только полученные фрагменты.'] : []),
     ...(job.warnings || []),
     ...(job.documents || []).flatMap(document => document.warnings || []),
+    ...translationArchiveDiagnostics(job).map(issue=>`Сохранённый перевод пункта ${issue.number} (${issue.language}) требует проверки ячеек: ${issue.message} Исходный ответ оставлен без изменений; чистовая выгрузка недоступна до исправления.`),
     ...(job.error ? [`Ошибка: ${job.error}`] : [])
   ])];
 }

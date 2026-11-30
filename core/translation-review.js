@@ -1,7 +1,7 @@
 import {validateRequestTerminology} from './terminology-request.js';
 import { createHash } from 'node:crypto';
 import { readTableContent, renderTableContent } from './table-content.js';
-import { validateTableTranslation } from './table-translation.js';
+import { inspectArchivedTableTranslation } from './table-translation.js';
 
 const MAX_TEXT = 40000;
 const MAX_ENTRIES = 1200;
@@ -20,8 +20,8 @@ function tableSource(job,result,translation){
   if(!Object.hasOwn(translation,'tableTranslation'))return null;
   const document=job.documents?.find(d=>d.id===result.documentId),clause=document?.clauses.find(c=>c.id===result.clauseId);
   if(!clause||clause.text!==result.source)throw bad('Табличный перевод не соответствует исходному пункту.');
-  validateTableTranslation(document,clause,translation,{request:job.request});
-  return {document,clause,request:job.request,snapshot:readTableContent(document,clause)};
+  const {diagnostics}=inspectArchivedTableTranslation(document,clause,translation,{request:job.request});
+  return {document,clause,request:job.request,snapshot:readTableContent(document,clause),diagnostics};
 }
 function originals(job) {
   if (job.task !== 'translate' || job.status !== 'completed') throw bad('Операторская редакция доступна только после завершённого перевода.', 409);
@@ -57,7 +57,9 @@ function effectiveTable(original,values){
   const tableTranslation={...map,cells,coverage:{sourceCells:cells.length,translatedCells:cells.filter(c=>c.method==='model').length,preservedCells:cells.filter(c=>c.method==='preserved').length,operatorCells:cells.filter(c=>c.method==='operator').length,complete:true}};
   const text=renderTableContent(original.table.snapshot,Object.fromEntries(tableCells.map(cell=>[cell.cellId,cell.text]))).text;
   if(text.length>MAX_TEXT)throw bad('Табличная редакция превышает 40 000 символов или пуста.');
-  const effective={...original.translation,text,tableTranslation};validateTableTranslation(original.table.document,original.table.clause,effective,{allowOperator:true,request:original.table.request});return effective;
+  const effective={...original.translation,text,tableTranslation};
+  const {diagnostics}=inspectArchivedTableTranslation(original.table.document,original.table.clause,effective,{allowOperator:true,request:original.table.request});
+  return {...effective,tableReviewDiagnostics:diagnostics};
 }
 function normalizeInput(entry,known){
   if(!isObject(entry))throw bad('Нужна правка перевода.');const original=known.get(keyOf(entry));if(!original)throw bad('Правка относится к неизвестному результату или языку.');
@@ -148,10 +150,14 @@ export function applyTranslationReview(job, payload, { now = new Date().toISOStr
 export function reviewedTranslations(job, result) {
   return (result.translations || []).map(translation => {
     const table=tableSource(job,result,translation),edit = job.translationReview?.overrides.find(entry => entry.resultId === result.id && entry.language === translation.language);
-    if(!edit)return translation;
+    if(!edit)return table?{...translation,tableReviewDiagnostics:table.diagnostics}:translation;
     const effective=table?effectiveTable({result,translation,table},edit.tableCells):{...translation,text:edit.text};
     return {...effective,operatorEdited:edit.text!==translation.text,reviewVersion:edit.version};
   });
+}
+/** Computed from retained source/results/review; never trust a stored warning flag. */
+export function translationArchiveDiagnostics(job){
+  return (job.results||[]).flatMap(result=>reviewedTranslations(job,result).flatMap(translation=>(translation.tableReviewDiagnostics||[]).map(issue=>({...issue,resultId:result.id,number:result.number||result.clauseId,language:translation.language}))));
 }
 export function translationReviewSummary(job) {
   if (!job.translationReview) return [];

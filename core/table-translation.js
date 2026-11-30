@@ -164,14 +164,15 @@ function restoreCell(raw,target){
  check(!/^(?:(?:I'm sorry|I am sorry|Sorry)[,.]?\s*)?(?:I (?:cannot|can't|am unable to) translate|Я не могу перевести|抱歉[，,]?\s*(?:我)?(?:无法|不能)翻译)/iu.test(text.trim())||/^(?:I cannot|Я не могу|抱歉)/iu.test(target.cell.sourceText.trim()),'TABLE_TRANSLATION_REFUSAL','Модель отказалась переводить ячейку.');
  return text;
 }
-function validateModelCellValues(source,text,{expectedText=source,glossaryTerms=[]}={}){
+function validateModelCellValues(source,text,{expectedText=source,glossaryTerms=[]}={},archivalIssue){
  check(!/__CW_[A-Z0-9_]+__/i.test(text),'TABLE_TRANSLATION_PROTECTED','В переводе остался служебный маркер.');
  check(same(numbers(source),numbers(text)),'TABLE_TRANSLATION_NUMBERS','Модель изменила или добавила число в отдельной ячейке. Перевод таблицы не принят.');
  check(same(currencies(source),currencies(text)),'TABLE_TRANSLATION_CURRENCY','Модель изменила или добавила валюту в отдельной ячейке.');
  check(same(codes(expectedText),codes(text)),'TABLE_TRANSLATION_CODE','Модель изменила код или добавила символы к идентификатору ячейки.');
- check(same(blankFieldRuns(source),blankFieldRuns(text)),'TABLE_TRANSLATION_PROTECTED','Модель изменила, заполнила или добавила поле из подчёркиваний.');
+ const protectedCheck=(condition,rule,message)=>{if(condition)return;if(archivalIssue)archivalIssue({code:'TABLE_TRANSLATION_PROTECTED',rule,message});else fail('TABLE_TRANSLATION_PROTECTED',message);};
+ protectedCheck(same(blankFieldRuns(source),blankFieldRuns(text)),'blank','Модель изменила, заполнила или добавила поле из подчёркиваний.');
  const original=protectCell(source,[],'en').protectedText,expected=protectCell(expectedText,[],'en').protectedText;
- for(const item of original.protectedValues.filter(v=>v.kind==='NAME'))check(source.split(item.value).length===text.split(item.value).length,'TABLE_TRANSLATION_PROTECTED','Модель потеряла или продублировала защищённое имя внутри ячейки.');
+ for(const item of original.protectedValues.filter(v=>v.kind==='NAME'))protectedCheck(source.split(item.value).length===text.split(item.value).length,'name','Модель потеряла или продублировала защищённое имя внутри ячейки.');
  for(const item of expected.protectedValues.filter(v=>v.kind==='CODE'))check(expectedText.split(item.value).length===text.split(item.value).length,'TABLE_TRANSLATION_PROTECTED','Модель потеряла или продублировала защищённый код внутри ячейки.');
  for(const target of new Set(glossaryTerms.map(t=>t.target)))check(expectedText.split(target).length===text.split(target).length,'TABLE_GLOSSARY_TARGET','Перевод пропустил или добавил явно запрошенный вариант термина.');
 }
@@ -210,6 +211,21 @@ export async function translateTable({document,clause,language,request={},signal
 
 /** Integrity/replay guard, not certification of the interpretation in translated cells. */
 export function validateTableTranslation(document,clause,translation,{allowOperator=false,request={}}={}){
+ return validateTableMap(document,clause,translation,{allowOperator,request});
+}
+
+/** Open a saved /1 map for explicit review, without granting clean-export eligibility.
+ * Only NAME/BLANK checks introduced after /1 publication become diagnostics.
+ * All source, geometry, coverage and other value guards still run to completion.
+ * This cannot establish when the archived result was created or who produced it.
+ */
+export function inspectArchivedTableTranslation(document,clause,translation,{allowOperator=false,request={}}={}){
+ const diagnostics=[];
+ validateTableMap(document,clause,translation,{allowOperator,request,archivalDiagnostics:diagnostics});
+ return {translation,diagnostics};
+}
+
+function validateTableMap(document,clause,translation,{allowOperator=false,request={},archivalDiagnostics}={}){
  const snapshot=readTableContent(document,clause);check(snapshot,'TABLE_TRANSLATION_SOURCE','Исходная таблица отсутствует.');
  const map=translation?.tableTranslation;
  check(keys(map,['protocol','sourceTableSha256','geometrySha256','cells','coverage','diagnostics'],['glossaryBinding'])&&['table-translation/1','table-translation/2'].includes(map.protocol)&&map.sourceTableSha256===snapshot.sourceTableSha256&&map.geometrySha256===snapshot.geometrySha256,'TABLE_TRANSLATION_BINDING','Перевод не связан с этой исходной таблицей и её геометрией.');
@@ -228,7 +244,7 @@ export function validateTableTranslation(document,clause,translation,{allowOpera
    const source=known.get(cell.cellId);check(cell.sourceSha256===source.sourceSha256,'TABLE_TRANSLATION_BINDING','Изменён исходный текст ячейки.');
    check(typeof cell.text==='string'&&cell.text.length<=LIMITS.cellCharacters&&!cell.text.includes('\0')&&(['preserved','model'].includes(cell.method)||(allowOperator&&cell.method==='operator')),'TABLE_TRANSLATION_TEXT','Некорректный текст или метод перевода ячейки.');
    if(cell.method==='preserved')check(cell.text===source.sourceText&&expectedById.get(cell.cellId).expectedText===source.sourceText,'TABLE_TRANSLATION_BINDING','Ячейка помечена сохранённой, но её значение изменено.');
-   if(cell.method==='model')validateModelCellValues(source.sourceText,cell.text,expectedById.get(cell.cellId));
+   if(cell.method==='model')validateModelCellValues(source.sourceText,cell.text,expectedById.get(cell.cellId),map.protocol==='table-translation/1'&&archivalDiagnostics?issue=>archivalDiagnostics.push({...issue,cellId:cell.cellId}):undefined);
    if(cell.method!=='operator'&&source.sourceText.trim())check(Boolean(cell.text.trim()),'TABLE_TRANSLATION_TEXT','Непустая исходная ячейка потеряла весь текст.');
    if(cell.method!=='operator'&&!source.sourceText.trim())check(cell.text===source.sourceText,'TABLE_TRANSLATION_TEXT','Пустая исходная ячейка должна сохраняться буквально.');
    chars+=cell.text.length;
