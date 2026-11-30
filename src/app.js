@@ -493,7 +493,25 @@ async function executeRun({requests,documents,continuation}){
     toast(storageStopped?storageMessage:!saved?'Результаты пока в памяти этой вкладки. Скачайте нужные файлы.':jobs.some(job=>job.status==='failed')?'Запуск завершён с ошибками. Готовые части доступны.':jobs.some(job=>job.status==='cancelled')?'Запуск остановлен. Готовые части сохранены.':'Результаты готовы к проверке.');
   }
 }
-function renderHistory(){const panel=$('#history-panel'),select=$('#history-select');panel.hidden=!state.jobs.length;select.replaceChildren();for(const job of [...state.jobs].reverse()){const name=job.documents?.map(doc=>doc.name).join('; ')||'Источник не указан';select.add(new Option(`${taskName(job.task)} · ${name} · ${statusLabels[job.status]||job.status}`,job.id));}select.value=state.viewJobId||'';select.disabled=busy();$('#delete-job').disabled=busy()||!currentJob();}
+function renderHistory(){
+  const panel=$('#history-panel'),select=$('#history-select');panel.hidden=!state.jobs.length;select.replaceChildren();
+  for(const job of [...state.jobs].reverse()){
+    const name=job.documents?.map(doc=>doc.name).join('; ')||'Источник не указан';let detail='';
+    if(job.task==='translate'){
+      const languages=job.request?.targetLanguages||[],documents=job.documents||[];
+      let total=0,complete=0;
+      for(const document of documents)for(const clause of document.clauses||[]){
+        total++;const rows=(job.results||[]).filter(row=>row.documentId===document.id&&row.clauseId===clause.id&&row.source===clause.text);
+        if(languages.length&&rows.length===1&&languages.every(language=>rows[0].translations?.some(value=>value.language===language&&typeof value.text==='string'&&(value.tableTranslation||value.text.trim()))))complete++;
+      }
+      const date=new Date(job.createdAt||job.startedAt||job.completedAt||'');
+      const when=Number.isFinite(date.getTime())?date.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):`запуск ${state.jobs.indexOf(job)+1}`;
+      detail=` · ${complete}/${total} полных фрагментов · ${when}`;
+    }
+    select.add(new Option(`${taskName(job.task)} · ${name} · ${statusLabels[job.status]||job.status}${detail}`,job.id));
+  }
+  select.value=state.viewJobId||'';select.disabled=busy();$('#delete-job').disabled=busy()||!currentJob();
+}
 function jobSourceIds(job){return job.request?.documentIds||job.documents?.map(doc=>doc.id)||[];}
 function sameIds(left,right){return left.length===right.length&&left.every(id=>right.includes(id));}
 function seedJobDraft(job){
