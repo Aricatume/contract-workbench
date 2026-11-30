@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import {parseFile} from '../src/documents.js';
-import {prepareTranslationContext,buildTranslationContext} from '../core/translation-context.js';
+import {prepareTranslationContext,buildTranslationContext,TRANSLATION_CONTEXT_POLICY} from '../core/translation-context.js';
 import {importDoclingDocument} from '../core/document-ingestion.js';
 import {deriveRevision} from '../core/revisions.js';
 import {validateWorkspace} from '../core/workspace-validation.js';
@@ -146,4 +146,61 @@ test('callback bindings are out-of-band; only explicitly emitted binding bytes c
  assert.equal(plain.inputBytes,byteLength(plain.messages));assert.equal(emitted.inputBytes,byteLength(emitted.messages));
  assert.ok(emitted.inputBytes>plain.inputBytes);assert.ok(!JSON.stringify(plain.messages).includes(observed.sourceSha256));
  assert.throws(()=>build(document,{maxInputBytes:plain.inputBytes,buildMessages:(context,bindings)=>[...messages(context),{role:'user',content:JSON.stringify(bindings)}]}),e=>e.code==='TRANSLATION_CONTEXT_BUDGET');
+});
+
+test('focused policy does not fill a long document with unrelated groups merely because transport has room',()=>{
+ const document=source(Array.from({length:60},(_,i)=>`Section ${i}: `+'ordinary source text '.repeat(10)));
+ const result=build(document,{current:{clauseId:'c30'}});
+ assert.equal(result.manifest.selectionPolicy,TRANSLATION_CONTEXT_POLICY);
+ assert.equal(result.manifest.preferredInputBytes,8000);
+ assert.equal(result.manifest.scope,'partial_supplied_text');
+ assert.deepEqual(result.manifest.included.map(x=>x.clauseId),['c0','c28','c29','c30','c31','c32']);
+ assert.ok(result.manifest.omitted.some(x=>x.clauseId==='c50'&&x.reason==='selection_policy'));
+ assert.ok(result.inputBytes<8000);assert.equal(result.manifest.maxInputBytes,24000);
+ assert.ok(result.manifest.omitted.length>40);assert.equal(result.manifest.semanticCompletenessEstablished,false);
+});
+test('focused selection includes an exact distant numbered source reference and selected definition before optional neighbours',()=>{
+ const document=source(Array.from({length:60},(_,i)=>`Text ${i} `+'source '.repeat(24)));
+ document.clauses[30].text='Performance follows 4.2. Delivery under 14.20 is distinct.';
+ document.clauses[50].number='4.2';document.clauses[50].text='Exact distant referenced obligation.';
+ document.clauses[51].number='4.20';document.clauses[51].text='Not the same reference.';
+ document.clauses[52].number='14.2';document.clauses[52].text='Not the same longer reference.';
+ document.clauses[53].number=4.2;document.clauses[53].text='Malformed numeric label is not a string reference.';
+ const result=build(document,{current:{clauseId:'c30'},definitionClauseIds:['c40']});
+ const included=new Map(result.manifest.included.map(x=>[x.clauseId,x]));
+ assert.deepEqual(included.get('c50').reasons,['existing_numeric_clause_reference']);
+ assert.deepEqual(included.get('c40').reasons,['explicit_definition_selection']);
+ for(const id of ['c51','c52','c53'])assert.equal(included.has(id),false);
+ assert.equal(result.context.units.find(x=>x.id==='U51').text,document.clauses[50].text);
+});
+test('preferred context size never truncates or rejects a whole current clause that fits the hard limit',()=>{
+ const document=source(['Source title','Current exact text: '+'x'.repeat(10000),'Tail '.repeat(3000)]);
+ const result=build(document);
+ assert.equal(result.context.units.find(x=>x.id==='U2').text,document.clauses[1].text);
+ assert.ok(result.inputBytes>8000&&result.inputBytes<=24000);
+ assert.equal(result.manifest.selectionBudgetBytes,result.inputBytes);
+ assert.ok(result.manifest.omitted.some(x=>x.clauseId==='c2'&&x.reason==='budget'));
+});
+test('a whole-source current at the exact hard limit stays full and does not pay for a false partial label',()=>{
+ const wire={protocol:'translation-readonly-context/1',scope:'full_supplied_text',readOnly:true,units:[{id:'U1',kind:'paragraph',text:'x'}],currentUnitIds:['U1']};
+ const overhead=byteLength(messages(wire))-1,document=source(['x'.repeat(24000-overhead)]);document.clauses[0].kind='paragraph';
+ const result=build(document);
+ assert.equal(result.inputBytes,24000);assert.equal(result.context.scope,'full_supplied_text');
+ assert.equal(result.manifest.allSuppliedTextIncluded,true);assert.deepEqual(result.manifest.omitted,[]);
+});
+test('source numbering is bound because changing it can change focused reference selection',()=>{
+ const document=source(Array.from({length:60},(_,i)=>`Source ${i} `+'source '.repeat(24)));
+ document.clauses[30].text='See 4.2.';document.clauses[50].number='4.2';
+ const before=build(document,{current:{clauseId:'c30'}});assert.ok(before.manifest.included.some(x=>x.clauseId==='c50'));
+ document.clauses[50].number='9.9';const after=build(document,{current:{clauseId:'c30'}});
+ assert.notEqual(before.manifest.sourceSha256,after.manifest.sourceSha256);
+ assert.ok(!after.manifest.included.some(x=>x.clauseId==='c50'));
+});
+test('numeric reference hints do not take a dotted suffix from an identifier or Unicode word',()=>{
+ for(const literal of ['SKU-A4.2X','4.2A','Ж4.2','4.2条','_4.2','4.2_','\u200b4.2','4.2\u200b']){
+  const document=source(Array.from({length:60},(_,i)=>`Source ${i} `+'source '.repeat(24)));
+  document.clauses[30].text=literal;document.clauses[50].number='4.2';
+  const result=build(document,{current:{clauseId:'c30'}});
+  assert.ok(!result.manifest.included.some(x=>x.clauseId==='c50'),literal);
+ }
 });
