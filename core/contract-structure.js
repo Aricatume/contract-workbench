@@ -1,5 +1,6 @@
 // Portable source-map algorithm. No transport, filesystem, model or UI side effects.
 export const STRUCTURE_PROTOCOL = 'contract-structure/1';
+export const PARTITION_PROTOCOL = 'contract-partition/1';
 const MAX_BYTES = 24000, FRAGMENT_BYTES = 6000, MAX_BATCH_FRAGMENTS = 24;
 const kinds = new Set(['heading','clause','attachment','table','signature','unknown']);
 const linkTypes = new Set(['continuation','parent','language_variant']);
@@ -247,12 +248,100 @@ function coverageFor(source,segments,indexBatches){return {sourceComplete:true,s
 function warningsFor(prepared,indexBatches){return [...prepared.warnings,DRAFT_WARNING,...(indexBatches>1?['Межоконные дальние связи не проверены исчерпывающе.']:[])];}
 function completedPlan(partitionCalls,reconciliationCalls,repairCalls){return {partitionCalls,reconciliationCalls,repairCalls,totalCalls:partitionCalls+reconciliationCalls+repairCalls,maxTotalCalls:2*partitionCalls+reconciliationCalls,maxInputBytes:MAX_BYTES};}
 
-/** Inject transport. One explicit bounded partition correction, no transport/link retries. */
-export async function analyzeStructure({document,settings,completeFn,signal,onProgress=()=>{}}){
-  cancelled(signal);check(typeof completeFn==='function','STRUCTURE_TRANSPORT','Нужен явный транспорт локальной модели.');
+function validateLocalTransport(settings,completeFn){
+  check(typeof completeFn==='function','STRUCTURE_TRANSPORT','Нужен явный транспорт локальной модели.');
   let url;try{url=new URL(settings?.baseUrl);}catch{fail('STRUCTURE_SETTINGS','Укажите локальную модель.');}
   check(['ollama','openai'].includes(settings?.provider)&&['http:','https:'].includes(url.protocol)&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)&&!url.username&&!url.password&&!url.search&&!url.hash,'STRUCTURE_SETTINGS','Структура в этом режиме анализируется только выбранной локальной моделью.');
   check(boundedText(settings.model,300)&&!settings.model.includes(':cloud')&&!settings.remote_host&&!settings.remote_model,'STRUCTURE_SETTINGS','Выберите установленную локальную модель, а не явно удалённый cloud-псевдоним.');
+}
+
+// Shared executor preserves R5's complete attempt log and single bounded repair.
+async function executePartitionBatch({prepared,batch,firstIndex,settings,completeFn,signal,calls,onAttempt,onRepair}){
+  const call={id:batch.id,phase:'partition',inputSha256:batch.inputSha256,inputBytes:batch.inputBytes,attempts:[]};calls.push(call);
+  let request=batch;
+  for(let attemptNumber=1;attemptNumber<=2;attemptNumber++){
+    cancelled(signal);const attempt={attempt:attemptNumber,inputSha256:request.inputSha256,inputBytes:request.inputBytes};call.attempts.push(attempt);onAttempt(attemptNumber);
+    let raw;try{raw=await completeFn(settings,request.messages,{signal,responseFormat:copy(request.responseFormat),maxTokens:6000,thinking:false});attempt.rawResponse=raw;}
+    catch(error){attempt.transportError=errorRecord(error);throw error;}
+    cancelled(signal);
+    try{const checked=await validatePartitions(prepared,batch,raw,firstIndex);attempt.validationError=null;call.response=parseReply(raw);return checked;}
+    catch(error){attempt.validationError=errorRecord(error);if(attemptNumber===2||!REPAIRABLE_PARTITION_ERRORS.has(error.code))throw error;
+      cancelled(signal);
+      try{request=await partitionRepairRequest(batch,raw,error,prepared.plan.maxInputBytes);}catch(blocked){call.repairNotRun=errorRecord(blocked);throw blocked;}
+      onRepair({batchId:batch.id,attempt:2,maximumAttempts:2,validatorError:errorRecord(error),inputBytes:request.inputBytes});
+    }
+  }
+}
+
+const PARTITION_WARNING='Границы, типы и языки сегментов — черновая интерпретация модели. Проверены точный исходник и покрытие текста; смысловая полнота и языковая эквивалентность не установлены. Связи между сегментами здесь не проверяются.';
+async function snapshotFromPartitionCalls(prepared,calls){
+  check(Array.isArray(calls)&&calls.length===prepared.plan.partitionCalls,'STRUCTURE_COVERAGE','Нет полного журнала всех исходных partition batches.');
+  const segments=[],unresolved=[],partitionOrigins=[];let repairCalls=0;
+  for(const [index,batch] of prepared.plan.batches.entries()){
+    const call=calls[index];
+    check(object(call)&&call.id===batch.id&&call.phase==='partition'&&call.inputSha256===batch.inputSha256&&call.inputBytes===batch.inputBytes,'STRUCTURE_BINDING','Журнал прохода не соответствует исходнику.');
+    const result=await replayPartitionCall(prepared,batch,call,segments.length);repairCalls+=call.attempts.length-1;
+    for(const fragmentId of batch.fragmentIds){const fragment=prepared.fragments.find(f=>f.id===fragmentId);
+      const members=result.segments.filter(s=>{const span=s.sourceSpans[0];return span.unitId===fragment.unitId&&span.start>=fragment.start&&span.end<=fragment.end;});
+      check(members.length>0,'STRUCTURE_COVERAGE','Исходный фрагмент не покрыт сегментами.');
+      for(const [unitIndex,segment] of members.entries())partitionOrigins.push({segmentId:segment.id,batchId:batch.id,fragmentId,unitId:fragment.unitId,unitIndex,fragmentStart:fragment.start,fragmentEnd:fragment.end});
+    }
+    segments.push(...result.segments);unresolved.push(...result.unresolved);
+  }
+  for(const unit of prepared.source.units){let end=0;for(const segment of segments.filter(s=>s.sourceSpans[0].unitId===unit.id)){const span=segment.sourceSpans[0];check(span.start===end&&segment.text===unit.text.slice(span.start,span.end)&&span.sha256===await digest(segment.text),'STRUCTURE_COVERAGE','Исходник имеет пропуск или пересечение.');end=span.end;}check(end===unit.text.length,'STRUCTURE_COVERAGE','Исходный блок покрыт не полностью.');}
+  const coverage={sourceComplete:true,sourceUnits:prepared.source.units.length,sourceCharacters:prepared.source.units.reduce((n,u)=>n+u.text.length,0),partitionedCharacters:segments.reduce((n,s)=>n+s.text.length,0),partitionSegments:segments.length,semanticCompletenessEstablished:false,languageEquivalenceEstablished:false};
+  const snapshot={protocol:PARTITION_PROTOCOL,status:'model_draft',source:copy(prepared.source),segments,partitionOrigins,unresolved,calls:copy(calls),coverage,plan:completedPlan(prepared.plan.partitionCalls,0,repairCalls),warnings:[...prepared.warnings,PARTITION_WARNING],partitionMapSha256:await digest({sourceSha256:prepared.source.sha256,segments,partitionOrigins})};
+  snapshot.snapshotSha256=await digest(snapshot);return snapshot;
+}
+
+/** Execute only the source partition stage; no mixed relationship pass. */
+export async function partitionStructure({document,settings,completeFn,signal,onProgress=()=>{}}){
+  cancelled(signal);validateLocalTransport(settings,completeFn);
+  const prepared=await prepareStructure(document),segments=[],unresolved=[],calls=[];let actualCalls=0,repairCalls=0;
+  const notify=update=>onProgress({phase:'partition',done:actualCalls,total:prepared.plan.partitionCalls+repairCalls,message:'Разметка точных исходных фрагментов',...update});
+  notify({plan:completedPlan(prepared.plan.partitionCalls,0,0)});
+  try{
+    for(const batch of prepared.plan.batches){
+      cancelled(signal);notify({batchId:batch.id,inputBytes:batch.inputBytes});
+      const checked=await executePartitionBatch({prepared,batch,firstIndex:segments.length,settings,completeFn,signal,calls,onAttempt:number=>{actualCalls++;if(number===2)repairCalls++;},onRepair:repair=>notify({repair,total:prepared.plan.partitionCalls+repairCalls+1,message:'Одна явная попытка исправить формат или точные границы; смысловая точность не подтверждается.'})});
+      segments.push(...checked.segments);unresolved.push(...checked.unresolved);notify({partial:{segments:copy(segments),unresolved:copy(unresolved)},done:actualCalls});
+    }
+    cancelled(signal);return await snapshotFromPartitionCalls(prepared,calls);
+  }catch(error){error.partial={protocol:PARTITION_PROTOCOL,status:signal?.aborted?'cancelled':'failed',source:prepared.source,segments:copy(segments),unresolved:copy(unresolved),calls:copy(calls),plan:{partitionCalls:prepared.plan.partitionCalls,maxPartitionCalls:prepared.plan.maxPartitionCalls,actualCalls,repairCalls},coverage:{sourceComplete:false,semanticCompletenessEstablished:false}};throw error;}
+}
+
+/** A hash is not proof: derive all fields again from exact source-bound attempts. */
+export async function validatePartitionSnapshot(document,snapshot){
+  check(object(snapshot)&&snapshot.protocol===PARTITION_PROTOCOL&&snapshot.status==='model_draft','STRUCTURE_ANALYSIS','Нужен завершённый черновой partition snapshot.');
+  const saved=copy(snapshot),{snapshotSha256,...body}=saved;
+  check(snapshotSha256===await digest(body),'STRUCTURE_BINDING','Partition snapshot изменён после проверки.');
+  const prepared=await prepareStructure(document);
+  check(canonical(prepared.source)===canonical(saved.source),'STRUCTURE_BINDING','Snapshot относится к другому исходнику или его редакции.');
+  const expected=await snapshotFromPartitionCalls(prepared,saved.calls);
+  check(canonical(saved)===canonical(expected),'STRUCTURE_BINDING','Производный snapshot не соответствует полному воспроизводимому журналу.');
+  return expected;
+}
+
+/** Recover only COMPLETE partitions. Failed mixed links never enter this snapshot. */
+export async function extractPartitionSnapshot(document,analysisOrPartial){
+  check(object(analysisOrPartial),'STRUCTURE_ANALYSIS','Нет сохранённой карты или журнала.');
+  const saved=copy(analysisOrPartial);
+  if(saved.protocol===PARTITION_PROTOCOL&&saved.status==='model_draft')return validatePartitionSnapshot(document,saved);
+  check([STRUCTURE_PROTOCOL,PARTITION_PROTOCOL].includes(saved.protocol)&&['model_draft','failed','cancelled'].includes(saved.status),'STRUCTURE_ANALYSIS','Неподдерживаемый журнал разбиения.');
+  if(saved.status==='model_draft')await validateStructureAnalysis(document,saved);
+  const prepared=await prepareStructure(document);
+  check(canonical(prepared.source)===canonical(saved.source),'STRUCTURE_BINDING','Журнал относится к другому исходнику или его редакции.');
+  check(Array.isArray(saved.calls)&&saved.calls.length>=prepared.plan.partitionCalls,'STRUCTURE_COVERAGE','Первая стадия не завершена; отсутствуют исходные partition batches.');
+  check(saved.calls.slice(prepared.plan.partitionCalls).every(call=>object(call)&&call.phase==='reconciliation'),'STRUCTURE_BINDING','После первой стадии обнаружен неожиданный исходный проход.');
+  const snapshot=await snapshotFromPartitionCalls(prepared,saved.calls.slice(0,prepared.plan.partitionCalls));
+  check(canonical(snapshot.segments)===canonical(saved.segments),'STRUCTURE_BINDING','Сохранённые сегменты отличаются от воспроизведённого исходника.');
+  check(Array.isArray(saved.unresolved)&&canonical(saved.unresolved.slice(0,snapshot.unresolved.length))===canonical(snapshot.unresolved),'STRUCTURE_BINDING','Исходная неопределённость первой стадии изменена.');
+  return snapshot;
+}
+
+/** Inject transport. One explicit bounded partition correction, no transport/link retries. */
+export async function analyzeStructure({document,settings,completeFn,signal,onProgress=()=>{}}){
+  cancelled(signal);validateLocalTransport(settings,completeFn);
   const prepared=await prepareStructure(document),segments=[],unresolved=[],calls=[],links=[];
   let actualCalls=0,repairCalls=0;
   const notify=update=>onProgress({phase:'partition',done:actualCalls,total:prepared.plan.partitionCalls+repairCalls,message:'Разметка точных исходных фрагментов',...update});
@@ -260,20 +349,7 @@ export async function analyzeStructure({document,settings,completeFn,signal,onPr
   try{
     for(const batch of prepared.plan.batches){
       cancelled(signal);notify({batchId:batch.id,inputBytes:batch.inputBytes});
-      const call={id:batch.id,phase:'partition',inputSha256:batch.inputSha256,inputBytes:batch.inputBytes,attempts:[]};calls.push(call);
-      let request=batch,checked;
-      for(let attemptNumber=1;attemptNumber<=2;attemptNumber++){
-        cancelled(signal);const attempt={attempt:attemptNumber,inputSha256:request.inputSha256,inputBytes:request.inputBytes};call.attempts.push(attempt);actualCalls++;if(attemptNumber===2)repairCalls++;
-        let raw;try{raw=await completeFn(settings,request.messages,{signal,responseFormat:copy(request.responseFormat),maxTokens:6000,thinking:false});attempt.rawResponse=raw;}
-        catch(error){attempt.transportError=errorRecord(error);throw error;}
-        cancelled(signal);
-        try{checked=await validatePartitions(prepared,batch,raw,segments.length);attempt.validationError=null;call.response=parseReply(raw);break;}
-        catch(error){attempt.validationError=errorRecord(error);if(attemptNumber===2||!REPAIRABLE_PARTITION_ERRORS.has(error.code))throw error;
-          cancelled(signal);
-          try{request=await partitionRepairRequest(batch,raw,error,prepared.plan.maxInputBytes);}catch(blocked){call.repairNotRun=errorRecord(blocked);throw blocked;}
-          notify({repair:{batchId:batch.id,attempt:2,maximumAttempts:2,validatorError:errorRecord(error),inputBytes:request.inputBytes},total:prepared.plan.partitionCalls+repairCalls+1,message:'Ответ структуры отклонён. Одна явная попытка исправить формат или точные границы; смысловая точность не подтверждается.'});
-        }
-      }
+      const checked=await executePartitionBatch({prepared,batch,firstIndex:segments.length,settings,completeFn,signal,calls,onAttempt:number=>{actualCalls++;if(number===2)repairCalls++;},onRepair:repair=>notify({repair,total:prepared.plan.partitionCalls+repairCalls+1,message:'Ответ структуры отклонён. Одна явная попытка исправить формат или точные границы; смысловая точность не подтверждается.'})});
       segments.push(...checked.segments);unresolved.push(...checked.unresolved);notify({partial:{segments:copy(segments),unresolved:copy(unresolved)},done:actualCalls});
     }
     const reconciliation=planLinks(prepared.source,segments,prepared.plan.maxInputBytes),total=prepared.plan.partitionCalls+repairCalls+reconciliation.length;
@@ -315,6 +391,45 @@ export async function validateStructureAnalysis(document,analysis){
 /** Explicit operator projection; unrelated and unknown segments are retained by default. */
 export async function materializeSourceDocument({document,analysis,selection}){
   await validateStructureAnalysis(document,analysis);
+  return projectSourceDocument({document,analysis,selection});
+}
+
+/**
+ * Projection primitive for a wrapper that has ALREADY replay-validated its full
+ * contract-structure/2 analysis. This is not a substitute for that validation.
+ * Source/selection/table guards are repeated here; review never supplies text.
+ */
+export async function materializePartitionSelection({document,partitionSnapshot,review,selection}){
+  const input=copy({review,selection}),snapshot=await validatePartitionSnapshot(document,partitionSnapshot);
+  review=input.review;selection=input.selection;
+  exactKeys(review,['protocol','analysisSha256','links','unresolved','warnings'],['groups','coverage','quarantinedLinks','routing']);
+  check(review.protocol==='contract-structure/2'&&/^[a-f0-9]{64}$/.test(review.analysisSha256),'STRUCTURE_ANALYSIS','Проекция требует предварительно проверенную карту R6.');
+  const byId=new Map(snapshot.segments.map(s=>[s.id,s])),origins=new Map(snapshot.partitionOrigins.map(o=>[o.segmentId,o])),ids=new Set(),relations=new Set(),eligible=[],quarantined=[];
+  check(Array.isArray(review.links)&&review.links.length<=12000&&Array.isArray(review.unresolved)&&Array.isArray(review.warnings)&&review.warnings.every(w=>boundedText(w,12000)),'STRUCTURE_SCHEMA','Некорректные связи или ограничения проекции.');
+  for(const link of review.links){
+    check(object(link)&&boundedText(link.id,200)&&!ids.has(link.id)&&linkTypes.has(link.type)&&link.from!==link.to&&byId.has(link.from)&&byId.has(link.to)&&boundedText(link.reason,12000),'STRUCTURE_LINK','Связь проекции повреждена или ссылается на неизвестный сегмент.');
+    ids.add(link.id);const key=relationKey(link);check(!relations.has(key),'STRUCTURE_LINK','Связь проекции повторена.');relations.add(key);
+    check(Array.isArray(link.evidence)&&link.evidence.length===2&&new Set(link.evidence.map(e=>e.segmentId)).size===2,'STRUCTURE_EVIDENCE','Для связи нужны цитаты обоих сегментов.');
+    for(const evidence of link.evidence){check(object(evidence)&&[link.from,link.to].includes(evidence.segmentId)&&boundedText(evidence.quote,6000),'STRUCTURE_EVIDENCE','Цитата не относится к концу связи.');uniquePosition(byId.get(evidence.segmentId).text,evidence.quote);}
+    if(link.type==='continuation'&&origins.get(link.from).fragmentId===origins.get(link.to).fragmentId){
+      quarantined.push({...copy(link),status:'quarantined',reasonCode:'same_partition_fragment',partitionOrigins:[copy(origins.get(link.from)),copy(origins.get(link.to))]});
+    }else eligible.push(link);
+  }
+  for(const item of review.unresolved)check(object(item)&&boundedText(item.message,12000)&&Array.isArray(item.segmentIds)&&new Set(item.segmentIds).size===item.segmentIds.length&&item.segmentIds.every(id=>byId.has(id)),'STRUCTURE_LINK','Неопределённость ссылается на неизвестный сегмент.');
+  check(review.groups===undefined||Array.isArray(review.groups),'STRUCTURE_SCHEMA','Некорректные группы проекции.');
+  check(review.quarantinedLinks===undefined||Array.isArray(review.quarantinedLinks),'STRUCTURE_SCHEMA','Некорректный карантин связей.');
+  check(review.coverage===undefined||(object(review.coverage)&&review.coverage.semanticCompletenessEstablished!==true&&review.coverage.languageEquivalenceEstablished!==true),'STRUCTURE_COVERAGE','Проекция не устанавливает смысловую полноту или эквивалентность.');
+  check(!quarantined.some(link=>selection?.acceptedLinkIds?.includes(link.id)),'STRUCTURE_PARTITION_BOUNDARY','Нельзя отменить самостоятельные смысловые границы одного исходного фрагмента связью continuation. Предложение сохранено в карантине.');
+  const unresolved=[...snapshot.unresolved,...review.unresolved,...quarantined.map(link=>({message:'Продолжение не принято: оно отменяло самостоятельную границу первой стадии.',segmentIds:[link.from,link.to]}))].filter((item,index,all)=>all.findIndex(other=>canonical(other)===canonical(item))===index);
+  const coverage={...(review.coverage||{}),...snapshot.coverage};
+  const analysis={source:snapshot.source,segments:snapshot.segments,links:eligible,unresolved,coverage,warnings:[...snapshot.warnings,...review.warnings],analysisSha256:review.analysisSha256};
+  const result=projectSourceDocument({document,analysis,selection});
+  Object.assign(result.provenance,{partitionSnapshotSha256:snapshot.snapshotSha256,partitionMapSha256:snapshot.partitionMapSha256,structureProtocol:review.protocol});
+  Object.assign(result.provenance.structureReview,{protocol:review.protocol,partitionOrigins:copy(snapshot.partitionOrigins),links:copy(review.links),groups:copy(review.groups||[]),quarantinedLinks:[...copy(review.quarantinedLinks||[]),...quarantined],...(review.routing!==undefined?{routing:copy(review.routing)}:{})});
+  return result;
+}
+
+function projectSourceDocument({document,analysis,selection}){
   exactKeys(selection,['confirmed','acceptedLinkIds','excludedSegmentIds'],['preferredLanguage']);
   check(selection.confirmed===true,'STRUCTURE_CONFIRMATION','Сначала просмотрите карту и явно подтвердите выбранные изменения.');
   const knownSegments=new Set(analysis.segments.map(s=>s.id)),knownLinks=new Set(analysis.links.map(l=>l.id));

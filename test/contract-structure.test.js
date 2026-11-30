@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareStructure,analyzeStructure,validateStructureAnalysis,materializeSourceDocument,buildPartitionSchema,LINK_SCHEMA} from '../core/contract-structure.js';
+import {readFile} from 'node:fs/promises';
+import {prepareStructure,analyzeStructure,validateStructureAnalysis,materializeSourceDocument,buildPartitionSchema,LINK_SCHEMA,partitionStructure,validatePartitionSnapshot,extractPartitionSnapshot,materializePartitionSelection} from '../core/contract-structure.js';
 
 const settings={provider:'ollama',baseUrl:'http://127.0.0.1:11434',model:'controlled'};
 const source=blocks=>({id:'doc-1',name:'Synthetic.docx',sourceBlocks:blocks.map((b,i)=>typeof b==='string'?{id:'b'+i,kind:'paragraph',text:b}:b),clauses:[{id:'old',number:'§1',text:'Legacy segmentation is not the source.'}],warnings:[]});
@@ -268,4 +269,99 @@ test('local-only core refuses explicit cloud aliases before transport and prefli
  for(const model of ['qwen:cloud','', '   ']){let calls=0;await assert.rejects(analyzeStructure({document:source(['A']),settings:{...settings,model},completeFn:async()=>{calls++;}}),error=>error.code==='STRUCTURE_SETTINGS');assert.equal(calls,0);}
  const prepared=await prepareStructure(source(Array.from({length:70},(_,i)=>'Block '+i)));assert.equal(prepared.plan.maxPartitionCalls,2*prepared.plan.partitionCalls);assert.equal(prepared.plan.reconciliationCalls,null);
  const analysis=await run(source(['A']));assert.equal(analysis.plan.totalCalls,2);assert.equal(analysis.plan.maxTotalCalls,3);assert.equal(analysis.plan.repairCalls,0);
+});
+
+const partition=(document,completeFn=responder(),other={})=>partitionStructure({document,settings,completeFn,...other});
+const jsonCanonical=value=>Array.isArray(value)?'['+value.map(jsonCanonical).join(',')+']':value&&typeof value==='object'?'{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+jsonCanonical(value[k])).join(',')+'}':JSON.stringify(value);
+async function rehashSnapshot(snapshot){const {snapshotSha256,...body}=snapshot;snapshot.snapshotSha256=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(jsonCanonical(body)))).toString('hex');return snapshot;}
+const routingReview=(links=[],extras={})=>({protocol:'contract-structure/2',analysisSha256:'a'.repeat(64),links,groups:[],unresolved:[],warnings:[],...extras});
+async function fixture(name){return JSON.parse(await readFile(new URL('./fixtures/structure/'+name+'.json',import.meta.url),'utf8'));}
+const fixtureResponder=fixture=>async(_s,m)=>JSON.stringify(JSON.parse(m[1].content).current?fixture.partitionReply:fixture.relationshipReply);
+
+test('partition-only execution preserves whitespace, exact origins and source metadata without mixed links',async()=>{
+ const doc=source([{id:'empty',kind:'paragraph',text:''},{id:'header',kind:'header',text:' \t\n',sourcePart:'word/header1.xml',sourcePage:2},{id:'clauses',kind:'paragraph',text:'  WARRANTY: one year. RETURNS: send defective goods.',readingOrder:3}]);
+ const before=JSON.stringify(doc),events=[];let calls=0;
+ const fn=responder({partition:f=>f.text.includes('WARRANTY:')?[field(null,'clause','en'),field('RETURNS:','clause','en')]:[field(null)],onCall:d=>{calls++;assert.ok(d.current);}});
+ const snapshot=await partition(doc,fn,{onProgress:event=>events.push(event)});
+ assert.equal(snapshot.protocol,'contract-partition/1');assert.equal(calls,1);assert.equal(snapshot.calls.length,1);assert.equal(snapshot.plan.reconciliationCalls,0);assert.equal(snapshot.plan.totalCalls,1);
+ assert.equal(snapshot.coverage.sourceComplete,true);assert.equal(snapshot.coverage.semanticCompletenessEstablished,false);assert.equal(snapshot.coverage.languageEquivalenceEstablished,false);
+ assert.equal(snapshot.segments.map(s=>s.text).join(''),doc.sourceBlocks.map(b=>b.text).join(''));
+ assert.deepEqual(snapshot.partitionOrigins,[{segmentId:'S1',batchId:'P1',fragmentId:'F1',unitId:'U2',unitIndex:0,fragmentStart:0,fragmentEnd:3},{segmentId:'S2',batchId:'P1',fragmentId:'F2',unitId:'U3',unitIndex:0,fragmentStart:0,fragmentEnd:52},{segmentId:'S3',batchId:'P1',fragmentId:'F2',unitId:'U3',unitIndex:1,fragmentStart:0,fragmentEnd:52}]);
+ assert.equal(snapshot.source.units[1].sourcePart,'word/header1.xml');assert.equal(snapshot.source.units[1].sourcePage,2);assert.equal(JSON.stringify(doc),before);
+ assert.deepEqual(await validatePartitionSnapshot(doc,JSON.parse(JSON.stringify(snapshot))),snapshot);assert.ok(events.every(e=>e.phase==='partition'));
+ const legacy=await run(doc,responder({partition:f=>f.text.includes('WARRANTY:')?[field(null,'clause','en'),field('RETURNS:','clause','en')]:[field(null)]}));
+ assert.deepEqual(await extractPartitionSnapshot(doc,legacy),snapshot);
+});
+
+test('actual saved synthetic failed-link reply recovers COMPLETE partitions without replaying mixed links',async()=>{
+ const saved=await fixture('whole-language-versions-live-9b'),before=JSON.stringify(saved);let partial;
+ await assert.rejects(run(saved.document,fixtureResponder(saved)),error=>{partial=error.partial;return error.code==='STRUCTURE_HIERARCHY';});
+ assert.equal(partial.status,'failed');assert.equal(partial.coverage.sourceComplete,false);assert.equal(partial.segments.length,6);assert.ok(partial.links.length>0);
+ const snapshot=await extractPartitionSnapshot(saved.document,partial);
+ assert.equal(snapshot.segments.length,6);assert.equal(snapshot.calls.length,1);assert.equal(snapshot.coverage.sourceComplete,true);assert.equal(snapshot.links,undefined);assert.equal(snapshot.groups,undefined);assert.equal(snapshot.plan.reconciliationCalls,0);
+ assert.deepEqual(snapshot.segments.map(s=>s.language),['ru','ru','en','en','zh','zh']);await validatePartitionSnapshot(saved.document,snapshot);
+ assert.deepEqual(snapshot,await partition(saved.document,fixtureResponder(saved)));assert.equal(JSON.stringify(saved),before);
+});
+
+test('partition extraction rejects incomplete batches and unsuccessful attempts instead of trusting partial segments',async()=>{
+ const doc=source(Array.from({length:40},(_,i)=>'Standalone source '+i)),controller=new AbortController();let partial;
+ await assert.rejects(partition(doc,responder(),{signal:controller.signal,onProgress:event=>{if(event.partial)controller.abort();}}),error=>{partial=error.partial;return error.name==='AbortError';});
+ assert.ok(partial.segments.length>0);assert.ok(partial.calls.length<partial.plan.partitionCalls);
+ await assert.rejects(extractPartitionSnapshot(doc,partial),error=>error.code==='STRUCTURE_COVERAGE');
+ let rejected;await assert.rejects(partition(source(['Alpha']),async()=>'{broken'),error=>{rejected=error.partial;return error.code==='STRUCTURE_JSON';});
+ await assert.rejects(extractPartitionSnapshot(source(['Alpha']),rejected),error=>['STRUCTURE_SCHEMA','STRUCTURE_BINDING'].includes(error.code));
+});
+
+test('partition snapshot replays repair logs and rejects rehashed source, spans, origins, counters and attempts',async()=>{
+ const doc=source(['Alpha source.']),valid=responder();let calls=0;
+ const snapshot=await partition(doc,async(...args)=>++calls===1?'{bad':valid(...args));assert.equal(calls,2);assert.equal(snapshot.plan.repairCalls,1);await validatePartitionSnapshot(doc,snapshot);
+ const changes=[s=>s.calls[0].attempts[0].validationError.message='Invented diagnostic',s=>s.calls[0].attempts[0].rawResponse=s.calls[0].attempts[1].rawResponse,s=>s.calls[0].attempts[1].inputSha256='0'.repeat(64),s=>s.calls[0].inputBytes++,s=>s.calls[0].attempts.push({...s.calls[0].attempts[1],attempt:3}),s=>s.source.units[0].text='Forged source',s=>s.segments[0].text='Forged source',s=>s.segments[0].sourceSpans[0].sourceBlockId='foreign',s=>s.partitionOrigins[0].fragmentId='F999',s=>s.partitionOrigins[0].unitIndex=7,s=>s.coverage.semanticCompletenessEstablished=true,s=>s.plan.totalCalls=0,s=>s.warnings=[],s=>s.partitionMapSha256='f'.repeat(64),s=>s.unresolved=[{message:'Invented',segmentIds:[]}]];
+ for(const change of changes){const forged=structuredClone(snapshot);change(forged);await rehashSnapshot(forged);await assert.rejects(validatePartitionSnapshot(doc,forged),error=>['STRUCTURE_BINDING','STRUCTURE_SCHEMA','STRUCTURE_COVERAGE'].includes(error.code));}
+ await assert.rejects(validatePartitionSnapshot({...doc,id:'other'},snapshot),error=>error.code==='STRUCTURE_BINDING');
+});
+
+test('failed-job extraction binds source and derived partition uncertainty, not just the presence of logs',async()=>{
+ const doc=source(['Alpha source.']);let partial;
+ const fn=async(_s,m)=>{const data=JSON.parse(m[1].content);if(!data.current)throw Error('Controlled unavailable relationship phase');return JSON.stringify({partitions:{F1:{units:[field('Alpha','clause','en',['Uncertain role'])]}},unresolved:['Reference outside source']});};
+ await assert.rejects(run(doc,fn),error=>{partial=error.partial;return true;});
+ const snapshot=await extractPartitionSnapshot(doc,partial);assert.deepEqual(snapshot.unresolved,[{message:'Reference outside source',segmentIds:['S1']}]);assert.deepEqual(snapshot.segments[0].uncertainty,['Uncertain role']);
+ for(const change of [p=>p.source.documentId='foreign',p=>p.source.units[0].text='Forged',p=>p.segments[0].text='Forged',p=>p.segments[0].sourceSpans[0].end--,p=>p.unresolved=[],p=>p.calls.push({...p.calls[0]})]){const forged=structuredClone(partial);change(forged);await assert.rejects(extractPartitionSnapshot(doc,forged),error=>error.code==='STRUCTURE_BINDING');}
+});
+
+test('partition-only runner retains cancellation, local-only and no transport retry semantics',async()=>{
+ let calls=0;await assert.rejects(partitionStructure({document:source(['Alpha']),settings:{...settings,provider:'openrouter',baseUrl:'https://example.invalid'},completeFn:async()=>{calls++;}}),error=>error.code==='STRUCTURE_SETTINGS');assert.equal(calls,0);
+ await assert.rejects(partition(source(['Alpha']),async()=>{calls++;throw Object.assign(Error('Timeout'),{code:'LLM_TIMEOUT'});}),error=>error.code==='LLM_TIMEOUT'&&error.partial.calls[0].attempts[0].transportError.code==='LLM_TIMEOUT');assert.equal(calls,1);
+ const controller=new AbortController();let cancelledCalls=0;
+ await assert.rejects(partition(source(['Alpha']),async()=>{cancelledCalls++;return '{bad';},{signal:controller.signal,onProgress:event=>{if(event.repair)controller.abort();}}),error=>error.name==='AbortError'&&error.partial.plan.actualCalls===1);assert.equal(cancelledCalls,1);
+});
+
+test('R6 projection quarantines actual same-fragment merge failure while retaining explicit R5 legacy behavior',async()=>{
+ const saved=await fixture('mixed-layout-live-9b'),legacy=await run(saved.document,fixtureResponder(saved)),snapshot=await extractPartitionSnapshot(saved.document,legacy),bad=legacy.links.find(l=>l.from==='S4'&&l.to==='S5');assert.ok(bad);
+ const legacyProjected=await materializeSourceDocument({document:saved.document,analysis:legacy,selection:selection({acceptedLinkIds:[bad.id]})});
+ assert.ok(legacyProjected.sourceBlocks.some(b=>b.segmentIds.includes('S4')&&b.segmentIds.includes('S5')));
+ const review=routingReview(legacy.links,{groups:legacy.groups,routing:{status:'model_draft',verification:[{differences:[{statement:'Synthetic difference',evidence:[]}]}]}});
+ const projected=await materializePartitionSelection({document:saved.document,partitionSnapshot:snapshot,review,selection:selection()});
+ assert.equal(projected.sourceBlocks.filter(b=>b.segmentIds.includes('S4')||b.segmentIds.includes('S5')).length,2);
+ assert.equal(projected.provenance.structureReview.quarantinedLinks.length,1);assert.equal(projected.provenance.structureReview.quarantinedLinks[0].id,bad.id);assert.equal(projected.provenance.structureReview.quarantinedLinks[0].reasonCode,'same_partition_fragment');
+ assert.deepEqual(projected.provenance.structureReview.routing,review.routing);assert.deepEqual(projected.provenance.structureReview.partitionOrigins,snapshot.partitionOrigins);assert.equal(projected.provenance.partitionMapSha256,snapshot.partitionMapSha256);
+ assert.ok(projected.provenance.structureReview.unresolved.some(u=>u.segmentIds.includes('S4')&&u.segmentIds.includes('S5')));
+ await assert.rejects(materializePartitionSelection({document:saved.document,partitionSnapshot:snapshot,review,selection:selection({acceptedLinkIds:[bad.id]})}),error=>error.code==='STRUCTURE_PARTITION_BOUNDARY');
+});
+
+test('R6 projection may retain technical-fragment continuation with complete provenance and unchanged text',async()=>{
+ const text='START '+('single provision '.repeat(500))+' END',doc=source([{id:'body',kind:'paragraph',text,sourcePage:3}]),snapshot=await partition(doc);assert.equal(snapshot.segments.length,2);assert.notEqual(snapshot.partitionOrigins[0].fragmentId,snapshot.partitionOrigins[1].fragmentId);
+ const link={id:'L1',...evidenceLink('continuation','S1','S2','START',snapshot.segments[1].text.slice(-40))};
+ const projected=await materializePartitionSelection({document:doc,partitionSnapshot:snapshot,review:routingReview([link]),selection:selection({acceptedLinkIds:['L1']})});
+ assert.equal(projected.sourceBlocks.length,1);assert.equal(projected.sourceBlocks[0].text,text);assert.equal(projected.sourceBlocks[0].sourcePage,3);assert.equal(projected.sourceBlocks[0].sourceSpans.length,2);assert.deepEqual(projected.provenance.structureReview.quarantinedLinks,[]);
+});
+
+test('R6 projection preserves whole tables, exclusions, literal evidence and does not accept replacement source',async()=>{
+ const doc=source([{id:'parallel',kind:'table',text:'RU goods. EN goods.',table:{rows:[{cells:[{text:'RU goods.'},{text:'EN goods.'}]}]},sourcePart:'word/document.xml'},{id:'ordinary',kind:'paragraph',text:'Unknown extra.',sourcePage:4}]);
+ const snapshot=await partition(doc,responder({partition:f=>f.text.startsWith('RU')?[field(null,'clause','ru'),field('EN','clause','en')]:[field(null)]}));
+ const review=routingReview([{id:'L1',...evidenceLink('language_variant','S1','S2','RU goods.','EN goods.')}],{coverage:{candidateRecallEstablished:false,sourceCharacters:0,semanticCompletenessEstablished:false}});
+ await assert.rejects(materializePartitionSelection({document:doc,partitionSnapshot:snapshot,review,selection:selection({excludedSegmentIds:['S2']})}),error=>error.code==='STRUCTURE_TABLE_PARTIAL');
+ const projected=await materializePartitionSelection({document:doc,partitionSnapshot:snapshot,review,selection:selection({acceptedLinkIds:['L1']})});
+ assert.equal(projected.clauses[0].kind,'table');assert.deepEqual(projected.clauses[0].table,doc.sourceBlocks[0].table);assert.equal(projected.clauses[0].text,doc.sourceBlocks[0].text);assert.equal(projected.clauses[1].sourcePage,4);assert.equal(projected.provenance.structureReview.coverage.sourceCharacters,doc.sourceBlocks.reduce((n,b)=>n+b.text.length,0));
+ for(const [change,code] of [[r=>r.links[0].evidence[0].quote='Not a source quote','STRUCTURE_ANCHOR'],[r=>r.links[0].from='S999','STRUCTURE_LINK'],[r=>r.segments=[{text:'Forged'}],'STRUCTURE_SCHEMA'],[r=>r.coverage.semanticCompletenessEstablished=true,'STRUCTURE_COVERAGE']]){const forged=structuredClone(review);change(forged);await assert.rejects(materializePartitionSelection({document:doc,partitionSnapshot:snapshot,review:forged,selection:selection()}),error=>error.code===code);}
+ await assert.rejects(materializePartitionSelection({document:doc,partitionSnapshot:snapshot,review,selection:selection({confirmed:false})}),error=>error.code==='STRUCTURE_CONFIRMATION');
 });

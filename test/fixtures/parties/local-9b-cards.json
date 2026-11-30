@@ -1,0 +1,63 @@
+{
+  "scope": "Captured synthetic local inference; deterministic replay is not a new model call or proof of completeness. One known omission: seller beneficiary.",
+  "metadata": {
+    "coreSha": "c979a5790b44131adf18f44099e80d548793536ce965c3e70f655c8ba99cec13",
+    "settings": {
+      "provider": "ollama",
+      "baseUrl": "http://127.0.0.1:11434",
+      "model": "qwen3.5:9b"
+    },
+    "scope": "Synthetic actual core and transport. Intercept only stream:false to stream:true; aggregate final frame into original response. No sampling/context/token changes."
+  },
+  "metrics": {
+    "model": "qwen3.5:9b",
+    "created_at": "2026-11-30T08:30:18.485923Z",
+    "done": true,
+    "done_reason": "stop",
+    "total_duration": 172119178458,
+    "load_duration": 26136510375,
+    "prompt_eval_count": 1022,
+    "prompt_eval_cached_count": 0,
+    "prompt_eval_duration": 9783389000,
+    "eval_count": 1004,
+    "eval_duration": 136211662000,
+    "firstTokenMs": 36029
+  },
+  "document": {
+    "id": "synthetic-party-check",
+    "name": "Synthetic supply agreement",
+    "clauses": [
+      {
+        "id": "c1",
+        "number": "1",
+        "text": "The contracting parties are Buyer: North Trade LLC; Seller: East Goods Ltd."
+      },
+      {
+        "id": "c2",
+        "number": "2",
+        "text": "Buyer: North Trade LLC. Registered address: 10 Birch Street, Kazan. Tax ID: 1234567890. Representative: Anna Example, Director."
+      },
+      {
+        "id": "c3",
+        "number": "3",
+        "text": "Seller: East Goods Ltd. Registered address: 20 Sample Road, Shenzhen. Registration ID: CN123456. Representative: Li Sample, Director."
+      },
+      {
+        "id": "c4",
+        "number": "4",
+        "text": "Seller: East Goods Ltd. Bank: East Goods Banking Corporation. Account: 9876543210. Beneficiary: East Goods Ltd."
+      },
+      {
+        "id": "c5",
+        "number": "5",
+        "text": "North Trade LLC pays 30% in advance and 70% after acceptance. Delivery is due within 45 days after advance payment."
+      },
+      {
+        "id": "c6",
+        "number": "6",
+        "text": "The carrier, Sample Logistics Ltd., is not a contracting party. It transports goods for the Seller."
+      }
+    ]
+  },
+  "rawResponse": "{\n  \"parties\": [\n    {\n      \"partyId\": \"new\",\n      \"entityType\": \"legal_entity\",\n      \"role\": \"buyer\",\n      \"roleLabel\": \"Buyer\",\n      \"identityEvidence\": {\n        \"fragmentId\": \"F1\",\n        \"quote\": \"The contracting parties are Buyer: North Trade LLC\"\n      },\n      \"fields\": [\n        {\n          \"key\": \"name\",\n          \"language\": \"en\",\n          \"value\": \"North Trade LLC\",\n          \"evidence\": {\n            \"fragmentId\": \"F1\",\n            \"quote\": \"North Trade LLC\"\n          }\n        },\n        {\n          \"key\": \"address\",\n          \"language\": \"en\",\n          \"value\": \"10 Birch Street, Kazan\",\n          \"evidence\": {\n            \"fragmentId\": \"F2\",\n            \"quote\": \"10 Birch Street, Kazan\"\n          }\n        },\n        {\n          \"key\": \"taxId\",\n          \"language\": \"en\",\n          \"value\": \"1234567890\",\n          \"evidence\": {\n            \"fragmentId\": \"F2\",\n            \"quote\": \"1234567890\"\n          }\n        },\n        {\n          \"key\": \"signatoryName\",\n          \"language\": \"en\",\n          \"value\": \"Anna Example\",\n          \"evidence\": {\n            \"fragmentId\": \"F2\",\n            \"quote\": \"Anna Example\"\n          }\n        },\n        {\n          \"key\": \"signatoryRole\",\n          \"language\": \"en\",\n          \"value\": \"Director\",\n          \"evidence\": {\n            \"fragmentId\": \"F2\",\n            \"quote\": \"Director\"\n          }\n        }\n      ]\n    },\n    {\n      \"partyId\": \"new\",\n      \"entityType\": \"legal_entity\",\n      \"role\": \"seller\",\n      \"roleLabel\": \"Seller\",\n      \"identityEvidence\": {\n        \"fragmentId\": \"F1\",\n        \"quote\": \"The contracting parties are Buyer: North Trade LLC; Seller: East Goods Ltd.\"\n      },\n      \"fields\": [\n        {\n          \"key\": \"name\",\n          \"language\": \"en\",\n          \"value\": \"East Goods Ltd\",\n          \"evidence\": {\n            \"fragmentId\": \"F1\",\n            \"quote\": \"East Goods Ltd\"\n          }\n        },\n        {\n          \"key\": \"address\",\n          \"language\": \"en\",\n          \"value\": \"20 Sample Road, Shenzhen\",\n          \"evidence\": {\n            \"fragmentId\": \"F3\",\n            \"quote\": \"20 Sample Road, Shenzhen\"\n          }\n        },\n        {\n          \"key\": \"registrationId\",\n          \"language\": \"en\",\n          \"value\": \"CN123456\",\n          \"evidence\": {\n            \"fragmentId\": \"F3\",\n            \"quote\": \"CN123456\"\n          }\n        },\n        {\n          \"key\": \"signatoryName\",\n          \"language\": \"en\",\n          \"value\": \"Li Sample\",\n          \"evidence\": {\n            \"fragmentId\": \"F3\",\n            \"quote\": \"Li Sample\"\n          }\n        },\n        {\n          \"key\": \"signatoryRole\",\n          \"language\": \"en\",\n          \"value\": \"Director\",\n          \"evidence\": {\n            \"fragmentId\": \"F3\",\n            \"quote\": \"Director\"\n          }\n        },\n        {\n          \"key\": \"bankName\",\n          \"language\": \"en\",\n          \"value\": \"East Goods Banking Corporation\",\n          \"evidence\": {\n            \"fragmentId\": \"F4\",\n            \"quote\": \"East Goods Banking Corporation\"\n          }\n        },\n        {\n          \"key\": \"account\",\n          \"language\": \"en\",\n          \"value\": \"9876543210\",\n          \"evidence\": {\n            \"fragmentId\": \"F4\",\n            \"quote\": \"9876543210\"\n          }\n        }\n      ]\n    }\n  ],\n  \"unassigned\": [],\n  \"unresolved\": []\n}"
+}

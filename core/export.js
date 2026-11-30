@@ -4,6 +4,16 @@ import { reviewedTranslations, translationReviewSummary, validateTranslationRevi
 const TASK_NAMES = { translate: 'Перевод', risks: 'Риски', suggest: 'Предложения правок', edit: 'Правки пользователя', compare: 'Сравнение договоров', merge: 'Переговорная редакция', compliance: 'Разбор по валютным нормам', codes: 'Подготовка кодов и документов' };
 const contractReviewNotice = job => job.translationReview ? ['Перевод включает редакторские исправления; исходные ответы и история доступны в JSON-выгрузке.'] : [];
 
+/** Export an explicitly prepared source revision without inventing a translation job. */
+export async function exportSourceDocument(source,format='docx') {
+  if(!source||typeof source.id!=='string'||!Array.isArray(source.clauses)||!source.clauses.length||source.clauses.length>600||source.clauses.some(c=>!c||typeof c.text!=='string')||source.clauses.reduce((n,c)=>n+c.text.length,0)>180000)throw new Error('Нужен непустой подготовленный договор.');
+  if(!['docx','txt'].includes(format))throw new Error('Выберите DOCX или TXT договора.');
+  const name=String(source.name||'Договор').replace(/\.(docx?|pdf|txt|md)$/i,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,180)||'Договор';
+  if(format==='txt')return {filename:name+'.txt',contentType:'text/plain; charset=utf-8',buffer:Buffer.from(source.clauses.map(c=>c.text).join('\n\n'))};
+  const document=new Document({creator:'Contract Workbench',title:String(source.name||'Договор'),styles:{default:{document:{run:{font:{ascii:'Times New Roman',hAnsi:'Times New Roman',eastAsia:'Songti SC',cs:'Times New Roman'},size:22,color:'000000'},paragraph:{spacing:{after:140}}}}},sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:1000,right:1000,bottom:1000,left:1000}}},children:source.clauses.flatMap(c=>contractContent(c.text,c.kind)),footers:{default:new Footer({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({children:[PageNumber.CURRENT]})]})]})}}]});
+  return {filename:name+'.docx',contentType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:await Packer.toBuffer(document)};
+}
+
 function processingProvenance(job) {
   if (job.method === 'deterministic') return { mode: 'deterministic', provider: null, basis: 'job_method' };
   const provider = job.request?.settings?.provider || null;
@@ -91,14 +101,14 @@ function contractContent(text,kind) {
     }
     return paragraphs(text);
   }
-  // Parse the whole simple grid. Any unconsumed text or merged-cell marker falls
-  // back to literal paragraphs; exporting a table must never discard prose.
+  // Parse only a complete 1..N grid. Skipped/reordered columns (e.g. gridBefore),
+  // unconsumed text or merged-cell markers retain their literal row/cell labels.
   const lines=String(text).split('\n'), opening=lines[0]?.match(/^\[Таблица (\d+)\]$/);
   if(!opening || lines.at(-1)!==`[/Таблица ${opening[1]}]`) return paragraphs(text);
   const rows=[];let row=null, current=null;
   for(const line of lines.slice(1,-1)) {
     if(/^\[Строка \d+\]$/.test(line)) {if(row)return paragraphs(text);row=[];current=null;}
-    else if(/^\[Столбец \d+\]$/.test(line)) {if(!row)return paragraphs(text);current=[];row.push(current);}
+    else if(/^\[Столбец \d+\]$/.test(line)) {if(!row||line!==`[Столбец ${row.length+1}]`)return paragraphs(text);current=[];row.push(current);}
     else if(line==='[/Строка]') {if(!row||!row.length)return paragraphs(text);rows.push(row.map(cell=>cell.join('\n')));row=null;current=null;}
     else {if(!current || /^\[(?:\/?Таблица|\/?Строка|Столбец)(?: |\])/.test(line))return paragraphs(text);current.push(line);}
   }

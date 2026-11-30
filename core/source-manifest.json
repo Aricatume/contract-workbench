@@ -27,10 +27,11 @@
     },
     {
       "path": "core/export.js",
-      "sha256": "cdc067355f597945a8d12e6611f7d90b8cfca5c899b07ed6344c51c95586ea48",
+      "sha256": "56084eb126bd5ded7f8a38d5209d306bdd9d5228b4211baa25a8801fb2a11200",
       "upstreamSha256": "d44ab4b5bef4de1ce63a989bd965444f1899bade42275165629b5cc97ccfa983",
       "portChanges": [
-        "Neutral model label; saved loopback Ollama/OpenAI or cloud OpenRouter connection shown in review metadata. JSON includes non-secret processingProvenance; no upstream file changed."
+        "Neutral model label; saved loopback Ollama/OpenAI or cloud OpenRouter connection shown in review metadata. JSON includes non-secret processingProvenance; no upstream file changed.",
+        "Exports a reviewed source revision directly as DOCX/TXT. Table reconstruction requires complete consecutive column labels; irregular grids retain numbered row/cell text instead of shifting values."
       ]
     },
     {
@@ -64,9 +65,23 @@
     },
     {
       "path": "core/contract-structure.js",
-      "sha256": "59c0d5d022acb128554b28a8a7ee3073914bb03cf5657ea276160f107acf9604",
+      "sha256": "3ef39729fc03cf9e6ce916107794063d9c1b14680007fac1d3501ba9ae28c7e1",
       "portChanges": [
-        "New portable draft structure mapper shared with the local app. Explicit local model, bounded exact-anchor partition and one visible format repair, complete extracted-source coverage, windowed relationship proposals, and reviewed projection to a new document. Semantic accuracy and distant multilingual alignment are not established."
+        "Reusable exact-source partition snapshots with bounded replay and reviewed materialization; source coverage does not establish semantic accuracy."
+      ]
+    },
+    {
+      "path": "core/contract-structure-routing.js",
+      "sha256": "1f83503dcff57f4d59b1e607d1375ac913ba9fb77017c03136079006c2092284",
+      "portChanges": [
+        "Local R6 full-source descriptors, global bounded candidate search and dedicated language-version verification. Base-language matching, no silent retries or same-source rewriting. Hierarchy/continuation remain pending."
+      ]
+    },
+    {
+      "path": "core/contract-parties.js",
+      "sha256": "c979a5790b44131adf18f44099e80d548793536ce965c3e70f655c8ba99cec13",
+      "portChanges": [
+        "Source-cited local party cards, explicit field decisions and reviewed deterministic replacements into a new source document. Extraction completeness and legal identity are not established."
       ]
     }
   ]
