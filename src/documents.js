@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import {currencyPattern} from '../core/recognition-lexicon.js';
 import { DOMParser } from '@xmldom/xmldom';
 
 const MAX_TEXT = 180_000;
@@ -79,7 +80,9 @@ function clauseNumber(text) {
     || line.match(/^([A-ZА-Я])\.[ \t]+(?=\S)/u);
   if (!match) return null;
   const following = line.slice(match[0].length);
-  if (/^(?:USD|EUR|RUB|RUR|CNY|GBP|JPY|CHF|руб(?:лей|ля)?|коп|кг|мг|шт|млн|тыс)(?:\b|[.\s])/iu.test(following)) return null;
+  if (currencyPattern({caseInsensitive:true,scope:'value'}).exec(following)?.index === 0) return null;
+  // Local currency spellings and unit words remain a separate legacy heuristic.
+  if (/^(?:руб(?:лей|ля)?|коп|кг|мг|шт|млн|тыс)(?:\b|[.\s])/iu.test(following)) return null;
   // A bare decimal amount has no closing clause delimiter: do not infer a numbered clause from it.
   if (!match[2] && /^\d+\.\d{2,}$/.test(match[1])) return null;
   return match[1];

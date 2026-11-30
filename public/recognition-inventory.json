@@ -1,0 +1,39 @@
+{
+  "protocol": "recognition-export/1",
+  "snapshotSha256": "e225a930673f8db7266480c5d7f13dba8c7df711ce997afb3f1efa4679ea8f45",
+  "files": [
+    {
+      "path": "00 Индекс.md",
+      "sha256": "f4ef5087b454392c29ec752b1c619ea982504e77df31c8b6ab72a4ce45ca4380",
+      "bytes": 3012
+    },
+    {
+      "path": "10 Реестры/currency-code.md",
+      "sha256": "fa62d47bc2832b416d91bf1862e63d36920a1bb24b17d0b53204f034a74c1088",
+      "bytes": 4465
+    },
+    {
+      "path": "10 Реестры/legal-name-form.md",
+      "sha256": "f999bafaa2efd1f4a9fa96f74d4dfa478462e41cf8718c10605a494aac9f7889",
+      "bytes": 924
+    },
+    {
+      "path": "10 Реестры/party-role-form.md",
+      "sha256": "8e5d324c4be4a01633ccfe1b3707eeaf05779b746cebf2535c55bd71f03d7b0f",
+      "bytes": 1064
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "7aa2d583053783f7f566a180eb68884545f585cf0dc0810f00d9e4452870b491",
+      "bytes": 1957
+    }
+  ],
+  "archive": {
+    "file": "recognition-vault.zip",
+    "sha256": "90a7b0607c44d1567691a0fcf721e1702983d7d365202e55cb3d6278e1e3c01b",
+    "bytes": 5588,
+    "roundtripVerified": true
+  },
+  "sourceOfTruth": "Markdown; JSON is generated, not an independent dictionary.",
+  "scope": "Inherited application recognition forms; no legal or linguistic attestation."
+}

@@ -115,3 +115,17 @@ test('a nested table span or merge cannot change the outer cell coordinates', as
   assert.equal(cells[1].column, 2);
   assert.ok(cells[0].text.includes('Внутри'));
 });
+
+
+test('Markdown-backed leading currency codes keep amount continuations, with legacy local forms and units unchanged',()=>{
+  for(const prefix of ['USD','usd','EUR','RUB','RUR','CNY','GBP','JPY','CHF','VND','руб','рублей','рубля','коп','кг','мг','шт','млн','тыс']){
+    const source='1. Цена партии\n10 '+prefix+' — величина из исходника.\n2. Срок поставки';
+    const clauses=segmentText(source);assert.deepEqual(clauses.map(row=>row.number),['1','2'],prefix);assert.ok(clauses[0].text.includes('10 '+prefix),prefix);assert.equal(clauses.map(row=>row.text).join('').replace(/\s/g,''),source.replace(/\s/g,''));
+  }
+});
+
+test('currency detection does not swallow numbered clauses containing larger Unicode words or later currency mentions',()=>{
+  for(const following of ['USDT token rules','USD_ledger fields','USD2 identifier','USDставка условия','USD汇率规则','Payment in USD','Оплата в RUB']){
+    const source='1. Предмет\n2. '+following,clauses=segmentText(source);assert.deepEqual(clauses.map(row=>row.number),['1','2'],following);assert.equal(clauses[1].text,'2. '+following);
+  }
+});

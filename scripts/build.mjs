@@ -4,10 +4,12 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { buildRecognitionSnapshot } from './build-recognition-snapshot.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const dist=resolve(root,'dist');
 let revision='development';try{const candidate=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();if(/^[a-f0-9]{40}$/.test(candidate))revision=candidate;}catch{}
-const buildInfo={protocol:'contract-build/1',revision,channel:'preview',builtAt:new Date().toISOString()};
+const recognition=await buildRecognitionSnapshot({projectRoot:root});
+const buildInfo={protocol:'contract-build/1',revision,channel:'preview',builtAt:new Date().toISOString(),recognitionLexiconSha256:recognition.snapshotSha256};
 const revisionLabel=revision==='development'?'локальная':revision.slice(0,7);
 execFileSync(process.execPath,[resolve(root,'scripts/build-legal-snapshot.mjs')],{cwd:root,stdio:'inherit'});
 await rm(dist,{recursive:true,force:true});await mkdir(dist,{recursive:true});

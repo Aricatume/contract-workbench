@@ -11,6 +11,7 @@ import { prepareTableTranslation, translateTable } from './table-translation.js'
 import { sourceArtifactState } from './source-artifacts.js';
 import { buildTranslationContext } from './translation-context.js';
 import { validateRequestTerminology, terminologyContextFor } from './terminology-request.js';
+import { currencyPattern } from './recognition-lexicon.js';
 
 const TASKS = new Set(['translate', 'risks', 'suggest', 'edit', 'compare', 'merge', 'compliance', 'codes']);
 const LANGUAGE_NAMES = { ru: 'Russian', en: 'English', zh: 'Simplified Chinese', de: 'German', fr: 'French', es: 'Spanish', tr: 'Turkish', vi: 'Vietnamese', ar: 'Arabic', pt: 'Portuguese', it: 'Italian', ja: 'Japanese', ko: 'Korean' };
@@ -28,7 +29,7 @@ export function quantitativeWarnings(source, target) {
   const right = numbers(target);
   const warnings = [];
   if (JSON.stringify(left) !== JSON.stringify(right)) warnings.push('Числа или проценты отличаются от оригинала. Сверьте суммы, даты, сроки, номера пунктов и формат разделителей.');
-  const currencies = text => [...new Set((text.toUpperCase().match(/\b(?:USD|EUR|RUB|CNY|GBP|JPY|VND|CHF|AED|HKD|SGD)\b/g) || []))].sort();
+  const currencies = text => [...new Set([...text.matchAll(currencyPattern({caseInsensitive:true}))].map(match => match[0].toUpperCase()))].sort();
   if (JSON.stringify(currencies(source)) !== JSON.stringify(currencies(target))) warnings.push('Валютные обозначения отличаются от оригинала. Проверьте валюту цены и платежа.');
   if (source.length > 200 && target.length < source.length * 0.14) warnings.push('Ответ необычно короткий: возможно, часть текста пропущена.');
   return warnings;

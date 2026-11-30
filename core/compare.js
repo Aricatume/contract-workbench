@@ -1,7 +1,8 @@
 import { complete } from './llm.js';
+import { currencyCodes, currencyPattern } from './recognition-lexicon.js';
 
 const TOPICS={quality:'Товар и качество',payment:'Расчёты',delivery:'Поставка',liability:'Ответственность',claims:'Приёмка и претензии',termination:'Прекращение',law:'Право и споры',language:'Приоритет языка'};
-const CURRENCIES=new Set([...Intl.supportedValuesOf('currency'),'RUR']);
+const CURRENCIES=new Set(currencyCodes);
 const WARNING='Сравнение основано на извлечённых цитатах. Полные исходные пункты добавлены кодом для сверки; этот контекст не подтверждает правильность выделения цены, процента, типа дней или события начала срока. Расчёты выполняет код; юридические последствия и полнота условий автоматически не устанавливаются.';
 
 export function decimalCents(raw) {
@@ -32,7 +33,8 @@ function grounded(document,quote){
 function priceAmount(field){
   const originalAmountText=field.amountText;
   if(typeof originalAmountText!=='string'||!originalAmountText||!field.quote.includes(originalAmountText))throw new Error('Извлечённая сумма не совпадает с записью в цитате.');
-  if(typeof field.currency!=='string'||!CURRENCIES.has(field.currency)||!new RegExp(`(?<![\\p{L}\\p{N}_])${field.currency}(?![\\p{L}\\p{N}_])`,'u').test(field.quote))throw new Error('Валюта сравнения не подтверждена цитатой.');
+  // Explicit price currency may be value-only (e.g. ALL), unlike free prose recognition.
+  if(typeof field.currency!=='string'||!CURRENCIES.has(field.currency)||![...field.quote.matchAll(currencyPattern({scope:'value'}))].some(match=>match[0]===field.currency))throw new Error('Валюта сравнения не подтверждена цитатой.');
   // Only separate a literal suffix with the SAME explicitly supplied currency.
   // The numeric substring still passes the full-source token guard and decimal parser.
   const wrapped=originalAmountText.match(/^(\d(?:[\d \u00a0\u202f.,]*\d)?)[ \u00a0\u202f]+([A-Z]{3})$/);

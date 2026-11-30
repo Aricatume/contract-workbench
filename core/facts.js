@@ -1,7 +1,8 @@
 import { complete } from './llm.js';
+import { currencyCodes, currencyPattern } from './recognition-lexicon.js';
 
 const FIELDS = new Set(['amount', 'currency', 'advancePercent', 'contractDate', 'deliveryDate', 'productDescription']);
-const CURRENCIES = new Set(['AED','AUD','AZN','BDT','BRL','BYN','CAD','CHF','CNY','CZK','DKK','EUR','GBP','GEL','HKD','HUF','IDR','ILS','INR','JPY','KGS','KRW','KZT','MDL','MXN','NOK','NZD','PLN','QAR','RON','RSD','RUB','RUR','SAR','SEK','SGD','THB','TJS','TRY','USD','UZS','VND','ZAR']);
+const CURRENCIES = new Set(currencyCodes);
 const WARNINGS = [
   'Это предложения для проверки, а не подтверждённые сведения. Сверьте каждое значение с цитатой и явно подтвердите его перед применением правил.',
   'Резидентство сторон, направление и факт ввоза, характер конкретного платежа и смешанный характер договора заполняются вручную. Они не выводятся из адреса, валюты или процента аванса.'
@@ -52,7 +53,13 @@ export function validateDealFactSuggestions(document, payload) {
       if (fullSourceNumbers !== 1) throw new Error('Число должно однозначно совпадать с полной числовой записью в исходном пункте, а не с частью числа или обрезанной цитатой.');
       if (field === 'advancePercent' && (!/^(?:100(?:[.,]0{1,6})?|(?:\d|[1-9]\d)(?:[.,]\d{1,6})?)$/.test(value) || !quote.includes('%'))) throw new Error('Процент аванса должен быть прямо указан со знаком процента и находиться в диапазоне 0–100.');
     }
-    if (field === 'currency' && (!CURRENCIES.has(value) || !new RegExp(`(?<![\\p{L}\\p{N}_])${value}(?![\\p{L}\\p{N}_])`, 'u').test(quote))) throw new Error('В цитате нет поддерживаемого точного кода валюты. Укажите валюту вручную.');
+    if (field === 'currency') {
+      const source = matches[0].text, quoteStart = source.indexOf(quote), quoteEnd = quoteStart + quote.length;
+      // A clipped quote "AUD" inside source "XAUD" must not acquire new boundaries.
+      // An explicitly selected value uses all codes; free prose uses the narrower text scope.
+      const sourceCode = [...source.matchAll(currencyPattern({scope:'value'}))].some(match => match[0] === value && match.index >= quoteStart && match.index + match[0].length <= quoteEnd);
+      if (!CURRENCIES.has(value) || !sourceCode) throw new Error('В цитате нет поддерживаемого точного кода валюты. Укажите валюту вручную.');
+    }
     if ((field === 'contractDate' || field === 'deliveryDate') && !/\d/.test(value)) throw new Error('Дата должна присутствовать в цитате в исходной записи. Срок в днях не преобразуется в календарную дату.');
     return { field, value, quote, clauseNumber: matches[0].number };
   });

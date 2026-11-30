@@ -138,3 +138,21 @@ test('exact repeated party observations fail closed, while distinct same-name ev
  const doc=oneDoc('Seller: Alpha LLC. Address: Sample Road.');const row=partyRow('Alpha LLC','Seller: Alpha LLC',[observed('address','Sample Road','Address: Sample Road')]);for(const repeated of [structuredClone(row),{...structuredClone(row),fields:[...row.fields].reverse()}])await assert.rejects(controlled(doc,[row,repeated]),e=>e.code==='PARTY_DUPLICATE');
  const different=oneDoc('Party A: Same LLC, Country A. Party B: Same LLC, Country B.');const analysis=await controlled(different,[partyRow('Same LLC','Party A: Same LLC, Country A',[],{role:'other',roleLabel:'Party A'}),partyRow('Same LLC','Party B: Same LLC, Country B',[],{role:'other',roleLabel:'Party B'})]);assert.equal(analysis.parties.length,2);assert.ok(analysis.unresolved.length>0);
 });
+
+
+test('Markdown-backed role recognition rejects bare roles as name or alias without treating the role as an entity',async()=>{
+  for(const value of ['Seller','  BUYER  ','supplier','Purchaser','ПРОДАВЕЦ','покупатель','поставщик','заказчик','买方','卖方']){
+    const identity='Contracting party: ['+value+'].',doc=oneDoc(identity);
+    await assert.rejects(controlled(doc,[partyRow(value,identity,[],{role:'unknown',roleLabel:''})]),error=>error.code==='PARTY_FIELD',value);
+  }
+  const doc=oneDoc('Buyer: Alpha LLC. Defined alias: Seller.');
+  await assert.rejects(controlled(doc,[partyRow('Alpha LLC','Buyer: Alpha LLC',[observed('alias','Seller','Defined alias: Seller')],{role:'buyer',roleLabel:'Buyer'})]),error=>error.code==='PARTY_FIELD');
+});
+
+test('role words inside actual names remain exact; listed legal forms do not infer residency or override explicit unknown attribution',async()=>{
+  for(const name of ['Buyer Components Ltd.','Sellerina','Покупатель Комплект ООО','买方贸易有限公司','Harbor LLC']){
+    const identity='Party: '+name,doc=oneDoc(identity),before=structuredClone(doc);
+    const analysis=await controlled(doc,[partyRow(name,identity,[],{entityType:'unknown',role:'other',roleLabel:'Party'})]);
+    assert.equal(analysis.parties[0].fields[0].value,name);assert.equal(analysis.parties[0].entityType,'unknown');assert.equal(analysis.parties[0].role,'other');assert.equal(analysis.parties[0].roleLabel,'Party');assert.equal(analysis.parties[0].fields.some(field=>field.key==='country'),false);assert.deepEqual(doc,before);await validatePartyAnalysis(doc,analysis);
+  }
+});

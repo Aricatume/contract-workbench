@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
+import { currencyPattern, legalNamePattern, partyRolePrefixPattern } from './recognition-lexicon.js';
 
-/** Protect recognized entity names and ISO currency codes before translation. */
+/** Protect recognized entity names and currency literals before translation. */
 export function protectTranslationText(source, kind, glossary = [], language) {
   if (/__CW_[A-Z0-9_]+__/i.test(source)) throw new Error('Исходный текст содержит обозначения, похожие на служебные маркеры перевода. Удалите эти маркеры или переименуйте их.');
   const namespace = randomBytes(5).toString('hex').toUpperCase();
@@ -10,12 +11,12 @@ export function protectTranslationText(source, kind, glossary = [], language) {
     protectedValues.push({ token, value, kind, originalValue });
     return token;
   };
-  let text = source.replace(/(?<![\p{L}\p{N}_])(?:ООО|ПАО|ЗАО|ОАО|АО)\s*(?:«[^»\r\n]{1,180}»|"[^"\r\n]{1,180}"|„[^“\r\n]{1,180}“)/gu, name => protect(name, 'NAME'));
-  text = text.replace(/\b(?:[A-Z][A-Za-z0-9&'’-]*[.,]?[ \t]+){1,8}(?:Ltd\.?|LLC|Inc\.?|Limited|GmbH)\b\.?/g, name => {
-    const prefix = name.match(/^(?:(?:The[ \t]+)?(?:Seller|Buyer|Supplier|Customer|Company|Importer|Exporter)[ \t]+)+/)?.[0] || '';
+  let text = source.replace(legalNamePattern('quoted-prefix'), name => protect(name, 'NAME'));
+  text = text.replace(legalNamePattern('latin-suffix'), name => {
+    const prefix = name.match(partyRolePrefixPattern())?.[0] || '';
     return prefix + protect(name.slice(prefix.length), 'NAME');
   });
-  text = text.replace(/\b(?:USD|EUR|RUB|CNY|GBP|JPY|VND|CHF|AED|HKD|SGD)\b/g, code => protect(code, 'CURRENCY'));
+  text = text.replace(currencyPattern(), code => protect(code, 'CURRENCY'));
   if(kind==='table') text=text.replace(/^\[(?:\/?Таблица \d+|Строка \d+|Столбец \d+|\/Строка)\]$/gm, marker=>protect(marker,'STRUCT'));
   for(const entry of [...glossary].sort((a,b)=>b.source.length-a.source.length)) {
     const target=entry.translations?.[language];

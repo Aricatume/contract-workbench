@@ -1,0 +1,797 @@
+{
+  "protocol": "recognition-lexicon/1",
+  "sha256": "e225a930673f8db7266480c5d7f13dba8c7df711ce997afb3f1efa4679ea8f45",
+  "files": [
+    {
+      "path": "10 Реестры/currency-code.md",
+      "markdown": "---\nkind: recognition-lexicon\nid: currency-codes\nversion: 1\n---\n# Распознаваемые обозначения валют\n\n## Назначение\n\n| Поле | Значение |\n| --- | --- |\n| Категория | currency-code |\n| Источник | Перенос данных распознавания из contract-workbench, commit dc7cac2, 2026-11-30. Это описание поведения приложения, не официальный классификатор или юридическая аттестация. Объединены прежний Intl.supportedValuesOf('currency') в compare.js (Node v22.22.0, ICU 78.2) и явный список facts.js, включая историческую запись RUR. Сведения о действительности кодов на дату сделки, курсах и взаимозаменяемости отсутствуют. |\n\n## Формы\n\n| Форма | Применение |\n| --- | --- |\n| AED | text-and-value |\n| AFN | value-only |\n| ALL | value-only |\n| AMD | value-only |\n| ANG | value-only |\n| AOA | value-only |\n| ARS | value-only |\n| AUD | text-and-value |\n| AWG | value-only |\n| AZN | value-only |\n| BAM | value-only |\n| BBD | value-only |\n| BDT | value-only |\n| BGN | value-only |\n| BHD | value-only |\n| BIF | value-only |\n| BMD | value-only |\n| BND | value-only |\n| BOB | value-only |\n| BRL | value-only |\n| BSD | value-only |\n| BTN | value-only |\n| BWP | value-only |\n| BYN | value-only |\n| BZD | value-only |\n| CAD | text-and-value |\n| CDF | value-only |\n| CHF | text-and-value |\n| CLP | value-only |\n| CNY | text-and-value |\n| COP | value-only |\n| CRC | value-only |\n| CUC | value-only |\n| CUP | value-only |\n| CVE | value-only |\n| CZK | value-only |\n| DJF | value-only |\n| DKK | value-only |\n| DOP | value-only |\n| DZD | value-only |\n| EGP | value-only |\n| ERN | value-only |\n| ETB | value-only |\n| EUR | text-and-value |\n| FJD | value-only |\n| FKP | value-only |\n| GBP | text-and-value |\n| GEL | value-only |\n| GHS | value-only |\n| GIP | value-only |\n| GMD | value-only |\n| GNF | value-only |\n| GTQ | value-only |\n| GYD | value-only |\n| HKD | text-and-value |\n| HNL | value-only |\n| HRK | value-only |\n| HTG | value-only |\n| HUF | value-only |\n| IDR | value-only |\n| ILS | value-only |\n| INR | value-only |\n| IQD | value-only |\n| IRR | value-only |\n| ISK | value-only |\n| JMD | value-only |\n| JOD | value-only |\n| JPY | text-and-value |\n| KES | value-only |\n| KGS | value-only |\n| KHR | value-only |\n| KMF | value-only |\n| KPW | value-only |\n| KRW | value-only |\n| KWD | value-only |\n| KYD | value-only |\n| KZT | value-only |\n| LAK | value-only |\n| LBP | value-only |\n| LKR | value-only |\n| LRD | value-only |\n| LSL | value-only |\n| LYD | value-only |\n| MAD | value-only |\n| MDL | value-only |\n| MGA | value-only |\n| MKD | value-only |\n| MMK | value-only |\n| MNT | value-only |\n| MOP | value-only |\n| MRU | value-only |\n| MUR | value-only |\n| MVR | value-only |\n| MWK | value-only |\n| MXN | value-only |\n| MYR | value-only |\n| MZN | value-only |\n| NAD | value-only |\n| NGN | value-only |\n| NIO | value-only |\n| NOK | value-only |\n| NPR | value-only |\n| NZD | text-and-value |\n| OMR | value-only |\n| PAB | value-only |\n| PEN | value-only |\n| PGK | value-only |\n| PHP | value-only |\n| PKR | value-only |\n| PLN | value-only |\n| PYG | value-only |\n| QAR | value-only |\n| RON | value-only |\n| RSD | value-only |\n| RUB | text-and-value |\n| RUR | value-only |\n| RWF | value-only |\n| SAR | value-only |\n| SBD | value-only |\n| SCR | value-only |\n| SDG | value-only |\n| SEK | value-only |\n| SGD | text-and-value |\n| SHP | value-only |\n| SLE | value-only |\n| SLL | value-only |\n| SOS | value-only |\n| SRD | value-only |\n| SSP | value-only |\n| STN | value-only |\n| SVC | value-only |\n| SYP | value-only |\n| SZL | value-only |\n| THB | value-only |\n| TJS | value-only |\n| TMT | value-only |\n| TND | value-only |\n| TOP | value-only |\n| TRY | value-only |\n| TTD | value-only |\n| TWD | value-only |\n| TZS | value-only |\n| UAH | value-only |\n| UGX | value-only |\n| USD | text-and-value |\n| UYU | value-only |\n| UZS | value-only |\n| VES | value-only |\n| VND | text-and-value |\n| VUV | value-only |\n| WST | value-only |\n| XAF | value-only |\n| XCD | value-only |\n| XCG | value-only |\n| XDR | value-only |\n| XOF | value-only |\n| XPF | value-only |\n| XSU | value-only |\n| YER | value-only |\n| ZAR | value-only |\n| ZMW | value-only |\n| ZWG | value-only |\n| ZWL | value-only |\n",
+      "sha256": "fa62d47bc2832b416d91bf1862e63d36920a1bb24b17d0b53204f034a74c1088"
+    },
+    {
+      "path": "10 Реестры/legal-name-form.md",
+      "markdown": "---\nkind: recognition-lexicon\nid: legal-name-forms\nversion: 1\n---\n# Формы наименований для сохранения записи\n\n## Назначение\n\n| Поле | Значение |\n| --- | --- |\n| Категория | legal-name-form |\n| Источник | Перенос данных распознавания из contract-workbench, commit dc7cac2, 2026-11-30. Это описание поведения приложения, не официальный классификатор или юридическая аттестация. |\n\n## Формы\n\n| Форма | Позиция |\n| --- | --- |\n| ООО | quoted-prefix |\n| ПАО | quoted-prefix |\n| ЗАО | quoted-prefix |\n| ОАО | quoted-prefix |\n| АО | quoted-prefix |\n| Ltd | latin-suffix |\n| Ltd. | latin-suffix |\n| LLC | latin-suffix |\n| Inc | latin-suffix |\n| Inc. | latin-suffix |\n| Limited | latin-suffix |\n| GmbH | latin-suffix |\n",
+      "sha256": "f999bafaa2efd1f4a9fa96f74d4dfa478462e41cf8718c10605a494aac9f7889"
+    },
+    {
+      "path": "10 Реестры/party-role-form.md",
+      "markdown": "---\nkind: recognition-lexicon\nid: party-role-forms\nversion: 1\n---\n# Роли сторон и общие обозначения\n\n## Назначение\n\n| Поле | Значение |\n| --- | --- |\n| Категория | party-role-form |\n| Источник | Перенос данных распознавания из contract-workbench, commit dc7cac2, 2026-11-30. Это описание поведения приложения, не официальный классификатор или юридическая аттестация. |\n\n## Формы\n\n| Форма | Применение |\n| --- | --- |\n| Seller | name-prefix |\n| Buyer | name-prefix |\n| Supplier | name-prefix |\n| Customer | name-prefix |\n| Company | name-prefix |\n| Importer | name-prefix |\n| Exporter | name-prefix |\n| seller | non-name |\n| buyer | non-name |\n| supplier | non-name |\n| purchaser | non-name |\n| продавец | non-name |\n| покупатель | non-name |\n| поставщик | non-name |\n| заказчик | non-name |\n| 买方 | non-name |\n| 卖方 | non-name |\n",
+      "sha256": "8e5d324c4be4a01633ccfe1b3707eeaf05779b746cebf2535c55bd71f03d7b0f"
+    }
+  ],
+  "registries": {
+    "currency-code": [
+      {
+        "form": "AED",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "AFN",
+        "usage": "value-only"
+      },
+      {
+        "form": "ALL",
+        "usage": "value-only"
+      },
+      {
+        "form": "AMD",
+        "usage": "value-only"
+      },
+      {
+        "form": "ANG",
+        "usage": "value-only"
+      },
+      {
+        "form": "AOA",
+        "usage": "value-only"
+      },
+      {
+        "form": "ARS",
+        "usage": "value-only"
+      },
+      {
+        "form": "AUD",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "AWG",
+        "usage": "value-only"
+      },
+      {
+        "form": "AZN",
+        "usage": "value-only"
+      },
+      {
+        "form": "BAM",
+        "usage": "value-only"
+      },
+      {
+        "form": "BBD",
+        "usage": "value-only"
+      },
+      {
+        "form": "BDT",
+        "usage": "value-only"
+      },
+      {
+        "form": "BGN",
+        "usage": "value-only"
+      },
+      {
+        "form": "BHD",
+        "usage": "value-only"
+      },
+      {
+        "form": "BIF",
+        "usage": "value-only"
+      },
+      {
+        "form": "BMD",
+        "usage": "value-only"
+      },
+      {
+        "form": "BND",
+        "usage": "value-only"
+      },
+      {
+        "form": "BOB",
+        "usage": "value-only"
+      },
+      {
+        "form": "BRL",
+        "usage": "value-only"
+      },
+      {
+        "form": "BSD",
+        "usage": "value-only"
+      },
+      {
+        "form": "BTN",
+        "usage": "value-only"
+      },
+      {
+        "form": "BWP",
+        "usage": "value-only"
+      },
+      {
+        "form": "BYN",
+        "usage": "value-only"
+      },
+      {
+        "form": "BZD",
+        "usage": "value-only"
+      },
+      {
+        "form": "CAD",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "CDF",
+        "usage": "value-only"
+      },
+      {
+        "form": "CHF",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "CLP",
+        "usage": "value-only"
+      },
+      {
+        "form": "CNY",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "COP",
+        "usage": "value-only"
+      },
+      {
+        "form": "CRC",
+        "usage": "value-only"
+      },
+      {
+        "form": "CUC",
+        "usage": "value-only"
+      },
+      {
+        "form": "CUP",
+        "usage": "value-only"
+      },
+      {
+        "form": "CVE",
+        "usage": "value-only"
+      },
+      {
+        "form": "CZK",
+        "usage": "value-only"
+      },
+      {
+        "form": "DJF",
+        "usage": "value-only"
+      },
+      {
+        "form": "DKK",
+        "usage": "value-only"
+      },
+      {
+        "form": "DOP",
+        "usage": "value-only"
+      },
+      {
+        "form": "DZD",
+        "usage": "value-only"
+      },
+      {
+        "form": "EGP",
+        "usage": "value-only"
+      },
+      {
+        "form": "ERN",
+        "usage": "value-only"
+      },
+      {
+        "form": "ETB",
+        "usage": "value-only"
+      },
+      {
+        "form": "EUR",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "FJD",
+        "usage": "value-only"
+      },
+      {
+        "form": "FKP",
+        "usage": "value-only"
+      },
+      {
+        "form": "GBP",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "GEL",
+        "usage": "value-only"
+      },
+      {
+        "form": "GHS",
+        "usage": "value-only"
+      },
+      {
+        "form": "GIP",
+        "usage": "value-only"
+      },
+      {
+        "form": "GMD",
+        "usage": "value-only"
+      },
+      {
+        "form": "GNF",
+        "usage": "value-only"
+      },
+      {
+        "form": "GTQ",
+        "usage": "value-only"
+      },
+      {
+        "form": "GYD",
+        "usage": "value-only"
+      },
+      {
+        "form": "HKD",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "HNL",
+        "usage": "value-only"
+      },
+      {
+        "form": "HRK",
+        "usage": "value-only"
+      },
+      {
+        "form": "HTG",
+        "usage": "value-only"
+      },
+      {
+        "form": "HUF",
+        "usage": "value-only"
+      },
+      {
+        "form": "IDR",
+        "usage": "value-only"
+      },
+      {
+        "form": "ILS",
+        "usage": "value-only"
+      },
+      {
+        "form": "INR",
+        "usage": "value-only"
+      },
+      {
+        "form": "IQD",
+        "usage": "value-only"
+      },
+      {
+        "form": "IRR",
+        "usage": "value-only"
+      },
+      {
+        "form": "ISK",
+        "usage": "value-only"
+      },
+      {
+        "form": "JMD",
+        "usage": "value-only"
+      },
+      {
+        "form": "JOD",
+        "usage": "value-only"
+      },
+      {
+        "form": "JPY",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "KES",
+        "usage": "value-only"
+      },
+      {
+        "form": "KGS",
+        "usage": "value-only"
+      },
+      {
+        "form": "KHR",
+        "usage": "value-only"
+      },
+      {
+        "form": "KMF",
+        "usage": "value-only"
+      },
+      {
+        "form": "KPW",
+        "usage": "value-only"
+      },
+      {
+        "form": "KRW",
+        "usage": "value-only"
+      },
+      {
+        "form": "KWD",
+        "usage": "value-only"
+      },
+      {
+        "form": "KYD",
+        "usage": "value-only"
+      },
+      {
+        "form": "KZT",
+        "usage": "value-only"
+      },
+      {
+        "form": "LAK",
+        "usage": "value-only"
+      },
+      {
+        "form": "LBP",
+        "usage": "value-only"
+      },
+      {
+        "form": "LKR",
+        "usage": "value-only"
+      },
+      {
+        "form": "LRD",
+        "usage": "value-only"
+      },
+      {
+        "form": "LSL",
+        "usage": "value-only"
+      },
+      {
+        "form": "LYD",
+        "usage": "value-only"
+      },
+      {
+        "form": "MAD",
+        "usage": "value-only"
+      },
+      {
+        "form": "MDL",
+        "usage": "value-only"
+      },
+      {
+        "form": "MGA",
+        "usage": "value-only"
+      },
+      {
+        "form": "MKD",
+        "usage": "value-only"
+      },
+      {
+        "form": "MMK",
+        "usage": "value-only"
+      },
+      {
+        "form": "MNT",
+        "usage": "value-only"
+      },
+      {
+        "form": "MOP",
+        "usage": "value-only"
+      },
+      {
+        "form": "MRU",
+        "usage": "value-only"
+      },
+      {
+        "form": "MUR",
+        "usage": "value-only"
+      },
+      {
+        "form": "MVR",
+        "usage": "value-only"
+      },
+      {
+        "form": "MWK",
+        "usage": "value-only"
+      },
+      {
+        "form": "MXN",
+        "usage": "value-only"
+      },
+      {
+        "form": "MYR",
+        "usage": "value-only"
+      },
+      {
+        "form": "MZN",
+        "usage": "value-only"
+      },
+      {
+        "form": "NAD",
+        "usage": "value-only"
+      },
+      {
+        "form": "NGN",
+        "usage": "value-only"
+      },
+      {
+        "form": "NIO",
+        "usage": "value-only"
+      },
+      {
+        "form": "NOK",
+        "usage": "value-only"
+      },
+      {
+        "form": "NPR",
+        "usage": "value-only"
+      },
+      {
+        "form": "NZD",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "OMR",
+        "usage": "value-only"
+      },
+      {
+        "form": "PAB",
+        "usage": "value-only"
+      },
+      {
+        "form": "PEN",
+        "usage": "value-only"
+      },
+      {
+        "form": "PGK",
+        "usage": "value-only"
+      },
+      {
+        "form": "PHP",
+        "usage": "value-only"
+      },
+      {
+        "form": "PKR",
+        "usage": "value-only"
+      },
+      {
+        "form": "PLN",
+        "usage": "value-only"
+      },
+      {
+        "form": "PYG",
+        "usage": "value-only"
+      },
+      {
+        "form": "QAR",
+        "usage": "value-only"
+      },
+      {
+        "form": "RON",
+        "usage": "value-only"
+      },
+      {
+        "form": "RSD",
+        "usage": "value-only"
+      },
+      {
+        "form": "RUB",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "RUR",
+        "usage": "value-only"
+      },
+      {
+        "form": "RWF",
+        "usage": "value-only"
+      },
+      {
+        "form": "SAR",
+        "usage": "value-only"
+      },
+      {
+        "form": "SBD",
+        "usage": "value-only"
+      },
+      {
+        "form": "SCR",
+        "usage": "value-only"
+      },
+      {
+        "form": "SDG",
+        "usage": "value-only"
+      },
+      {
+        "form": "SEK",
+        "usage": "value-only"
+      },
+      {
+        "form": "SGD",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "SHP",
+        "usage": "value-only"
+      },
+      {
+        "form": "SLE",
+        "usage": "value-only"
+      },
+      {
+        "form": "SLL",
+        "usage": "value-only"
+      },
+      {
+        "form": "SOS",
+        "usage": "value-only"
+      },
+      {
+        "form": "SRD",
+        "usage": "value-only"
+      },
+      {
+        "form": "SSP",
+        "usage": "value-only"
+      },
+      {
+        "form": "STN",
+        "usage": "value-only"
+      },
+      {
+        "form": "SVC",
+        "usage": "value-only"
+      },
+      {
+        "form": "SYP",
+        "usage": "value-only"
+      },
+      {
+        "form": "SZL",
+        "usage": "value-only"
+      },
+      {
+        "form": "THB",
+        "usage": "value-only"
+      },
+      {
+        "form": "TJS",
+        "usage": "value-only"
+      },
+      {
+        "form": "TMT",
+        "usage": "value-only"
+      },
+      {
+        "form": "TND",
+        "usage": "value-only"
+      },
+      {
+        "form": "TOP",
+        "usage": "value-only"
+      },
+      {
+        "form": "TRY",
+        "usage": "value-only"
+      },
+      {
+        "form": "TTD",
+        "usage": "value-only"
+      },
+      {
+        "form": "TWD",
+        "usage": "value-only"
+      },
+      {
+        "form": "TZS",
+        "usage": "value-only"
+      },
+      {
+        "form": "UAH",
+        "usage": "value-only"
+      },
+      {
+        "form": "UGX",
+        "usage": "value-only"
+      },
+      {
+        "form": "USD",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "UYU",
+        "usage": "value-only"
+      },
+      {
+        "form": "UZS",
+        "usage": "value-only"
+      },
+      {
+        "form": "VES",
+        "usage": "value-only"
+      },
+      {
+        "form": "VND",
+        "usage": "text-and-value"
+      },
+      {
+        "form": "VUV",
+        "usage": "value-only"
+      },
+      {
+        "form": "WST",
+        "usage": "value-only"
+      },
+      {
+        "form": "XAF",
+        "usage": "value-only"
+      },
+      {
+        "form": "XCD",
+        "usage": "value-only"
+      },
+      {
+        "form": "XCG",
+        "usage": "value-only"
+      },
+      {
+        "form": "XDR",
+        "usage": "value-only"
+      },
+      {
+        "form": "XOF",
+        "usage": "value-only"
+      },
+      {
+        "form": "XPF",
+        "usage": "value-only"
+      },
+      {
+        "form": "XSU",
+        "usage": "value-only"
+      },
+      {
+        "form": "YER",
+        "usage": "value-only"
+      },
+      {
+        "form": "ZAR",
+        "usage": "value-only"
+      },
+      {
+        "form": "ZMW",
+        "usage": "value-only"
+      },
+      {
+        "form": "ZWG",
+        "usage": "value-only"
+      },
+      {
+        "form": "ZWL",
+        "usage": "value-only"
+      }
+    ],
+    "legal-name-form": [
+      {
+        "form": "ООО",
+        "position": "quoted-prefix"
+      },
+      {
+        "form": "ПАО",
+        "position": "quoted-prefix"
+      },
+      {
+        "form": "ЗАО",
+        "position": "quoted-prefix"
+      },
+      {
+        "form": "ОАО",
+        "position": "quoted-prefix"
+      },
+      {
+        "form": "АО",
+        "position": "quoted-prefix"
+      },
+      {
+        "form": "Ltd",
+        "position": "latin-suffix"
+      },
+      {
+        "form": "Ltd.",
+        "position": "latin-suffix"
+      },
+      {
+        "form": "LLC",
+        "position": "latin-suffix"
+      },
+      {
+        "form": "Inc",
+        "position": "latin-suffix"
+      },
+      {
+        "form": "Inc.",
+        "position": "latin-suffix"
+      },
+      {
+        "form": "Limited",
+        "position": "latin-suffix"
+      },
+      {
+        "form": "GmbH",
+        "position": "latin-suffix"
+      }
+    ],
+    "party-role-form": [
+      {
+        "form": "Seller",
+        "usage": "name-prefix"
+      },
+      {
+        "form": "Buyer",
+        "usage": "name-prefix"
+      },
+      {
+        "form": "Supplier",
+        "usage": "name-prefix"
+      },
+      {
+        "form": "Customer",
+        "usage": "name-prefix"
+      },
+      {
+        "form": "Company",
+        "usage": "name-prefix"
+      },
+      {
+        "form": "Importer",
+        "usage": "name-prefix"
+      },
+      {
+        "form": "Exporter",
+        "usage": "name-prefix"
+      },
+      {
+        "form": "seller",
+        "usage": "non-name"
+      },
+      {
+        "form": "buyer",
+        "usage": "non-name"
+      },
+      {
+        "form": "supplier",
+        "usage": "non-name"
+      },
+      {
+        "form": "purchaser",
+        "usage": "non-name"
+      },
+      {
+        "form": "продавец",
+        "usage": "non-name"
+      },
+      {
+        "form": "покупатель",
+        "usage": "non-name"
+      },
+      {
+        "form": "поставщик",
+        "usage": "non-name"
+      },
+      {
+        "form": "заказчик",
+        "usage": "non-name"
+      },
+      {
+        "form": "买方",
+        "usage": "non-name"
+      },
+      {
+        "form": "卖方",
+        "usage": "non-name"
+      }
+    ]
+  }
+}
