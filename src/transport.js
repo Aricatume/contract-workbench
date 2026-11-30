@@ -56,9 +56,9 @@ async function request(settings, endpoint, {body, signal, timeoutMs = 15000, aut
     if (data.error) throw new Error(`Ошибка сервиса: ${String(data.error?.message || data.error).slice(0,240)}`);
     return data;
   } catch (error) {
-    if (signal?.aborted) throw new Error('Обработка остановлена.');
-    if (controller.signal.aborted) throw new Error(`Сервис не завершил запрос за ${Math.round(timeoutMs / 1000)} секунд.`);
-    if (error instanceof TypeError) throw new Error(settings.provider === 'ollama' ? 'Браузер не смог обратиться к Ollama. Проверьте её запуск, разрешение браузера и OLLAMA_ORIGINS в инструкции подключения.' : settings.provider==='openai'?'Браузер не смог обратиться к локальному API. Проверьте запуск сервера, ключ и разрешённый адрес этого сайта (CORS).':'Браузер не смог обратиться к OpenRouter. Проверьте подключение и доступность сервиса.');
+    if (signal?.aborted) throw Object.assign(new Error('Обработка остановлена.'),{code:'MODEL_CANCELLED'});
+    if (controller.signal.aborted) throw Object.assign(new Error(`Сервис не завершил запрос за ${Math.round(timeoutMs / 1000)} секунд.`),{code:'MODEL_TIMEOUT'});
+    if (error instanceof TypeError) throw Object.assign(new Error(settings.provider === 'ollama' ? 'Браузер не смог обратиться к Ollama. Проверьте её запуск, разрешение браузера и OLLAMA_ORIGINS в инструкции подключения.' : settings.provider==='openai'?'Браузер не смог обратиться к локальному API. Проверьте запуск сервера, ключ и разрешённый адрес этого сайта (CORS).':'Браузер не смог обратиться к OpenRouter. Проверьте подключение и доступность сервиса.'),{code:'MODEL_NETWORK'});
     const message = String(error.message || error);
     throw new Error(settings.apiKey ? message.split(settings.apiKey).join('[ключ скрыт]') : message);
   } finally { clearTimeout(timeout); signal?.removeEventListener('abort',cancel); }
@@ -99,8 +99,17 @@ export async function listModels(input, {signal} = {}) {
   return data.models.filter(m => m && typeof m.name === 'string' && m.name.length < 300 && !m.name.includes(':cloud') && !m.remote_host && !m.remote_model && (!Array.isArray(m.capabilities) || m.capabilities.includes('completion')))
     .map(m=>({id:m.name,name:m.name,...(Array.isArray(m.capabilities)?{capabilities:[...m.capabilities]}:{})}));
 }
-export async function complete(input, messages, {signal, maxTokens=6000, responseFormat, thinking=false} = {}) {
+const clock=()=>performance.now();
+const metricNumber=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0;
+function freezeMetrics(value){if(value&&typeof value==='object'){Object.values(value).forEach(freezeMetrics);Object.freeze(value);}return value;}
+/** Optional diagnostic observer receives numeric measurements and effective
+ * controls only. It never receives source text, credentials or raw responses. */
+export async function complete(input, messages, {signal, maxTokens=6000, responseFormat, thinking=false,onMetrics} = {}) {
+  const started=clock(),metrics={protocol:'model-call-metrics/1',status:'failed',stage:'preflight'};
+  const catalogCall=async action=>{metrics.stage='catalog';const at=clock();try{return await action();}finally{metrics.catalogWallMs=clock()-at;}};
+  try {
   const settings = validateSettings(input);
+  metrics.provider=settings.provider;metrics.model=settings.model;
   const schema=responseFormat&&typeof responseFormat==='object'?responseFormat:null;
   if(schema&&(Array.isArray(schema)||schema.type!=='object'||new TextEncoder().encode(JSON.stringify(schema)).length>24000))throw new Error('Некорректная или слишком большая схема ответа модели.');
   if(schema&&settings.provider==='openrouter')throw new Error('Этот структурный разбор требует локального сервера модели.');
@@ -110,7 +119,7 @@ export async function complete(input, messages, {signal, maxTokens=6000, respons
   let body;
   if (settings.provider === 'ollama') {
     if (settings.model.includes(':cloud')) throw new Error('Выберите установленную локальную модель.');
-    const installed = await listModels(settings, {signal});
+    const installed = await catalogCall(()=>listModels(settings, {signal}));
     const selected=installed.find(model => model.id === settings.model);
     if (!selected) throw new Error('Выбранная модель больше не найдена среди локальных текстовых моделей Ollama. Обновите список и выберите установленную модель с генерацией текста.');
     const capabilitiesKnown=Array.isArray(selected.capabilities),supportsThinking=selected.capabilities?.includes('thinking');
@@ -129,13 +138,25 @@ export async function complete(input, messages, {signal, maxTokens=6000, respons
   } else {
     if (!settings.apiKey) throw new Error('Введите свой ключ OpenRouter.');
     if (!(settings.model.endsWith(':free') || settings.model === 'openrouter/free')) throw new Error('В этой версии доступны только бесплатные варианты OpenRouter.');
-    const model = (await cloudCatalog(settings,signal)).find(m=>m.id===settings.model);
+    const model = (await catalogCall(()=>cloudCatalog(settings,signal))).find(m=>m.id===settings.model);
     if (!model) throw new Error('Модель отсутствует в актуальном бесплатном каталоге с контекстом не менее 32k. Обновите список.');
     body={model:settings.model,messages,stream:false,temperature:0.1,max_tokens:Math.min(tokenLimit,model.top_provider?.max_completion_tokens || tokenLimit),provider:{allow_fallbacks:false}};
     if (responseFormat==='json' && model.supported_parameters?.includes('response_format')) body.response_format={type:'json_object'};
   }
-  const data = await request(settings, settings.provider==='ollama'?'/api/chat':'/chat/completions',{body,signal,timeoutMs:300000,authorized:settings.provider==='openrouter'||settings.provider==='openai'&&Boolean(settings.apiKey)});
+  metrics.request={messagesBytes:new TextEncoder().encode(JSON.stringify(messages)).length,bodyBytes:new TextEncoder().encode(JSON.stringify(body)).length,stream:body.stream,maxTokens:body.options?.num_predict??body.max_tokens,temperature:body.options?.temperature??body.temperature,requestedThinking:thinking===true,sentThinking:Object.hasOwn(body,'think')?body.think:null,...(body.options?.num_ctx!==undefined?{contextTokens:body.options.num_ctx}:{}),...(body.keep_alive!==undefined?{keepAlive:body.keep_alive}:{})};
+  metrics.stage='chat';const chatStarted=clock();let data;
+  try{data=await request(settings, settings.provider==='ollama'?'/api/chat':'/chat/completions',{body,signal,timeoutMs:300000,authorized:settings.provider==='openrouter'||settings.provider==='openai'&&Boolean(settings.apiKey)});}
+  finally{metrics.chatWallMs=clock()-chatStarted;}
+  metrics.stage='response-validation';
   const finish = settings.provider==='ollama'?data.done_reason:data.choices?.[0]?.finish_reason;
+  metrics.response={...(typeof data.done==='boolean'?{done:data.done}:{}),...(['stop','length','max_tokens','load','unload','tool_calls','content_filter'].includes(finish)?{finishReason:finish}:finish===undefined?{}:{unrecognizedFinishReason:true})};
+  if(settings.provider==='ollama'){
+    const server=Object.fromEntries(['total_duration','load_duration','prompt_eval_duration','eval_duration','prompt_eval_count','prompt_eval_cached_count','eval_count'].filter(key=>metricNumber(data[key])).map(key=>[key,data[key]]));
+    if(Object.keys(server).length)metrics.server={durationUnit:'nanoseconds',...server};
+    if(typeof data.message?.thinking==='string')metrics.response.thinkingCharacters=data.message.thinking.length;
+  }
+  const rawContent=settings.provider==='ollama'?data.message?.content:data.choices?.[0]?.message?.content;
+  if(typeof rawContent==='string')metrics.response.contentCharacters=rawContent.length;
   if (['length','max_tokens'].includes(finish)) throw new Error('Модель достигла лимита ответа. Обрезанный результат не принят как готовый.');
   if (settings.provider==='ollama'?data.done!==true:finish!=='stop') throw new Error('Модель не подтвердила завершение текстового ответа.');
   const content = settings.provider==='ollama'?data.message?.content:data.choices?.[0]?.message?.content;
@@ -143,5 +164,13 @@ export async function complete(input, messages, {signal, maxTokens=6000, respons
   if (/<think>/i.test(content)&&!/<\/think>/i.test(content)) throw new Error('Модель не завершила итоговый ответ.');
   const text=content.replace(/<think>[\s\S]*?<\/think>/gi,'').trim();
   if (!text) throw new Error('Модель не вернула итоговый ответ.');
-  return text;
+  metrics.status='completed';return text;
+  } catch(error) {
+    metrics.status=signal?.aborted?'cancelled':'failed';
+    metrics.errorKind=signal?.aborted?'cancelled':({MODEL_CANCELLED:'cancelled',MODEL_TIMEOUT:'timeout',MODEL_NETWORK:'network'})[error.code]||(metrics.stage==='response-validation'?'response-validation':metrics.stage==='preflight'?'preflight':'request');
+    throw error;
+  } finally {
+    metrics.completeWallMs=clock()-started;
+    if(typeof onMetrics==='function')try{const observed=onMetrics(freezeMetrics(metrics));if(observed&&typeof observed.then==='function')Promise.resolve(observed).catch(()=>{});}catch{/* Diagnostics must not change a translation result or error. */}
+  }
 }
