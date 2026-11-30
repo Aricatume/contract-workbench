@@ -4,6 +4,7 @@ export { prepareStructure, analyzeStructure, materializeSourceDocument } from '.
 export { analyzeStructuredContract, materializeStructuredContract } from '../core/contract-structure-routing.js';
 export { PARTY_FIELDS, extractContractParties, planPartyReplacement, applyPartyReplacement } from '../core/contract-parties.js';
 export { runJob, validateJobInput } from '../core/engine.js';
+export { inspectTranslationContinuation, prepareTranslationContinuation } from '../core/translation-checkpoint.js';
 export { deriveRevision } from '../core/revisions.js';
 export { applyTranslationReview, validateTranslationReview, reviewedTranslations, translationReviewSummary } from '../core/translation-review.js';
 export { extractDealFacts, validateDealFactSuggestions } from '../core/facts.js';

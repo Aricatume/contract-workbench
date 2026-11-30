@@ -1,3 +1,4 @@
+import {validateTranslationCheckpoint} from './translation-checkpoint.js';
 import {validateRequestTerminology} from './terminology-request.js';
 // Pure browser validation copied from the local workspace store.
 // Browser batches may contain one task; all source/history guards remain active.
@@ -95,6 +96,7 @@ export function validateWorkspace(snapshot){
       }
     }
     validateTranslationReview(job);
+    validateTranslationCheckpoint(job);
     if(job.task==='merge' && (job.request.baseDocumentId!==undefined || job.results.some(result=>result.negotiation!==undefined))) validateNegotiationRows(job,{requireComplete:job.status==='completed'});
   }
   const packetIds=new Set(),packetSources=new Set();

@@ -3,6 +3,7 @@ import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, Width
 import { readTableContent, renderTableContent } from './table-content.js';
 import { validateTableTranslation } from './table-translation.js';
 import { reviewedTranslations, translationReviewSummary, validateTranslationReview, translationArchiveDiagnostics } from './translation-review.js';
+import {validateTranslationCheckpoint} from './translation-checkpoint.js';
 
 const TASK_NAMES = { translate: 'Перевод', risks: 'Риски', suggest: 'Предложения правок', edit: 'Правки пользователя', compare: 'Сравнение договоров', merge: 'Переговорная редакция', compliance: 'Разбор по валютным нормам', codes: 'Подготовка кодов и документов' };
 const contractReviewNotice = job => job.translationReview ? ['Перевод включает редакторские исправления; исходные ответы и история доступны в JSON-выгрузке.'] : [];
@@ -38,8 +39,14 @@ function metadata(job) {
     ...(job.method==='deterministic'?[]:[['Подключение модели (по сохранённым настройкам)', connection[processing.mode]], ['Провайдер', processing.provider || 'не установлено'], ['Модель', job.request?.settings?.model || 'не установлено']]),
     ['Роль', job.request?.partyRole === 'seller' ? 'Продавец' : 'Покупатель'],
     ['Документы', (job.documents || []).map(document => document.name).join('; ') || 'См. исходные пункты'],
-    ['Готово фрагментов', String(job.results?.length || 0)]
+    ['Фрагментов с результатом', String(job.results?.length || 0)]
   ];
+  if(job.task==='translate'){
+    const languages=job.request?.targetLanguages||[],total=(job.documents||[]).reduce((n,d)=>n+(d.clauses?.length||0),0);
+    const complete=(job.results||[]).filter(r=>languages.length&&languages.every(language=>r.translations?.some(t=>t.language===language))).length;
+    const pairs=(job.results||[]).reduce((n,r)=>n+(r.translations||[]).filter(t=>languages.includes(t.language)).length,0);
+    rows.push(['Полностью переведено фрагментов',`${complete} из ${total}`],['Получено языковых версий',`${pairs} из ${total*languages.length}`]);
+  }
   if(job.request?.instructions) rows.push(['Указания пользователя',job.request.instructions]);
   for(const line of translationReviewSummary(job)) rows.push(['Редакция перевода',line]);
   const labels={buyerResidency:'Резидентство покупателя',sellerResidency:'Резидентство продавца',sellerCountry:'Страна продавца',goodsDirection:'Движение товара',goodsImported:'Товар уже ввезён',amount:'Сумма',currency:'Валюта',rubEquivalent:'Эквивалент в рублях',advancePercent:'Аванс, %',contractDate:'Дата договора',deliveryDate:'Срок поставки',bank:'Банк',productDescription:'Описание товара',composition:'Состав',purpose:'Назначение',paymentType:'Характер платежа',mixedContract:'Смешанный договор'};
@@ -177,6 +184,7 @@ export async function exportJob(job, format = 'docx', layout = 'review') {
   validateRequestTerminology(job?.request||{});
   if (!job?.id || !Array.isArray(job.results)) throw new Error('Не найден результат для выгрузки.');
   validateTranslationReview(job);
+  validateTranslationCheckpoint(job);
   if(!['review','contract'].includes(layout)) throw new Error('Неизвестный вид выгрузки.');
   const sections=layout==='contract'?contractSections(job):null;
   const filename = `${layout==='contract'?'contract-text':'contract-report'}-${String(job.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 60)}.${format}`;
