@@ -101,3 +101,24 @@ test('TXT contract adapter preserves source symbols and operator translation whi
   await assert.rejects(core.exportJob(tampered, 'txt', 'contract'));
   await assert.rejects(core.exportJob({ ...reviewed, results: [] }, 'txt', 'contract'));
 });
+
+test('prose translation routes each language and clause explicitly while retaining the same full source context',async()=>{
+ const {runJob}=core;
+ const document={id:'source-routing',name:'Synthetic.txt',clauses:['The principal appoints a representative.','The representative acts for the principal.'].map((text,i)=>({id:'c'+i,number:String(i+1),kind:'paragraph',text}))};
+ const calls=[];
+ await runJob({job:{id:'context-routing'},documents:[document],request:{task:'translate',targetLanguages:['en','zh'],settings:{provider:'ollama',baseUrl:'http://127.0.0.1:11434',model:'controlled:test'}},completeFn:async(_settings,messages)=>{
+  const target=JSON.parse(messages.at(-1).content.split('\nTranslate only currentClause.')[0]);
+  const context=JSON.parse(messages[1].content.split('\n').slice(1).join('\n')).readOnlyDocumentContext;
+  calls.push({messages,target,context});return target.currentClause;
+ }});
+ assert.equal(calls.length,4);
+ assert.deepEqual(calls.map(c=>c.target.targetLanguage),['English','Simplified Chinese','English','Simplified Chinese']);
+ assert.deepEqual(calls.map(c=>c.target.currentClause),document.clauses.flatMap(c=>[c.text,c.text]));
+ for(const call of calls){assert.equal(call.context.scope,'full_supplied_text');assert.deepEqual(call.context.units.map(u=>u.text),document.clauses.map(c=>c.text));assert.equal(call.messages[0].content,calls[0].messages[0].content);}
+ assert.deepEqual(calls[0].context.currentUnitIds,calls[1].context.currentUnitIds);
+ assert.notDeepEqual(calls[0].context.currentUnitIds,calls[2].context.currentUnitIds);
+ // A stable full-source prefix is available to a server cache; no runtime speed
+ // guarantee is inferred. Current target IDs are still exact and present.
+ const a=JSON.stringify(calls[0].context),b=JSON.stringify(calls[2].context),unitsEnd=a.indexOf(',"currentUnitIds"');
+ assert.ok(unitsEnd>0);assert.equal(a.slice(0,unitsEnd),b.slice(0,unitsEnd));
+});

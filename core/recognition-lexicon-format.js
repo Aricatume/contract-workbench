@@ -5,7 +5,7 @@ import {parseDocument,visit,isAlias} from 'yaml';
 
 const LIMITS=Object.freeze({files:32,cardBytes:128000,totalBytes:1000000,pathLength:1000});
 const CATEGORIES=['currency-code','legal-name-form','party-role-form'];
-const POSITIONS=['quoted-prefix','latin-suffix'],USAGES=['name-prefix','non-name'];
+const POSITIONS=['quoted-prefix','quoted-name-prefix','latin-suffix'],USAGES=['name-prefix','non-name'];
 const CURRENCY_USAGES=['text-and-value','value-only'];
 const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};

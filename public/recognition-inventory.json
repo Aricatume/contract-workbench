@@ -1,11 +1,11 @@
 {
   "protocol": "recognition-export/1",
-  "snapshotSha256": "e225a930673f8db7266480c5d7f13dba8c7df711ce997afb3f1efa4679ea8f45",
+  "snapshotSha256": "65cb2dd315b583f66c775599b7a84fa3ca5443f7702600b7c3097ece5ab3d843",
   "files": [
     {
       "path": "00 Индекс.md",
-      "sha256": "f4ef5087b454392c29ec752b1c619ea982504e77df31c8b6ab72a4ce45ca4380",
-      "bytes": 3012
+      "sha256": "b2b223152b050d0399b7d159426d4be956dd2c654de480f6fc51615e92575e6d",
+      "bytes": 7599
     },
     {
       "path": "10 Реестры/currency-code.md",
@@ -14,8 +14,8 @@
     },
     {
       "path": "10 Реестры/legal-name-form.md",
-      "sha256": "f999bafaa2efd1f4a9fa96f74d4dfa478462e41cf8718c10605a494aac9f7889",
-      "bytes": 924
+      "sha256": "d824896b55edec22845abc66b9e1f5354bb9d3d9b0a5f6a68e00e7a54a3bc041",
+      "bytes": 1706
     },
     {
       "path": "10 Реестры/party-role-form.md",
@@ -30,8 +30,8 @@
   ],
   "archive": {
     "file": "recognition-vault.zip",
-    "sha256": "90a7b0607c44d1567691a0fcf721e1702983d7d365202e55cb3d6278e1e3c01b",
-    "bytes": 5588,
+    "sha256": "a529b7687f7075a25ba13bb02211b8e3f87a2c4c35670c0ff460ffa04e5a8fc7",
+    "bytes": 7193,
     "roundtripVerified": true
   },
   "sourceOfTruth": "Markdown; JSON is generated, not an independent dictionary.",

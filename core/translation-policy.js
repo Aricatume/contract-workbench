@@ -1,0 +1,2 @@
+// Structural translation constraints, not a lexical dictionary or legal opinion.
+export const RELATION_FIDELITY_RULE = 'Preserve the direction of each relationship: who represents whom, who must perform for whom, and who grants or receives each right. If party A is represented by person B, B represents A; do not write that A acts on behalf of B. Do not reverse obligor and beneficiary, or grantor and recipient. Preserve the stated capacity, basis and limits of authority; do not infer statutory status or signing authority from a job title.';

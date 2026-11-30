@@ -1,6 +1,7 @@
+import { RELATION_FIDELITY_RULE } from './translation-policy.js';
 import {createHash} from 'node:crypto';
 import {readTableContent,validateTableContent,renderTableContent} from './table-content.js';
-import {protectTranslationText,restoreTranslationText} from './translation-protection.js';
+import {protectTranslationText,restoreTranslationText,blankFieldRuns,translationTokenPattern} from './translation-protection.js';
 import {buildTranslationContext,prepareTranslationContext} from './translation-context.js';
 import {validateRequestTerminology,terminologyContextFor} from './terminology-request.js';
 import {currencyPattern} from './recognition-lexicon.js';
@@ -34,11 +35,12 @@ function protectCell(source,glossary,language){
  const protectedText=protectTranslationText(source,undefined,glossary,language);
  let next=0;const namespace=hash(source).slice(0,10).toUpperCase();
  const add=(value,kind)=>{const token='__CW_'+kind+'_'+namespace+'_'+String(++next).padStart(3,'0')+'__';protectedText.protectedValues.push({token,value,kind,originalValue:value});return token;};
- const chunks=protectedText.text.split(/(__CW_[A-Z0-9_]+__)/g);
- protectedText.text=chunks.map(part=>/^__CW_[A-Z0-9_]+__$/.test(part)?part:part
+ const isToken=part=>part.match(translationTokenPattern())?.[0]===part;
+ const chunks=protectedText.text.split(translationTokenPattern({capture:true}));
+ protectedText.text=chunks.map(part=>isToken(part)?part:part
    .replace(CODES,code=>add(code,'CODE'))
-   .split(/(__CW_[A-Z0-9_]+__)/g).map(piece=>/^__CW_[A-Z0-9_]+__$/.test(piece)?piece:piece.replace(NUMBERS,value=>add(value,'NUMBER'))).join('')).join('');
- const remainder=protectedText.text.replace(/__CW_[A-Z0-9_]+__/g,'');
+   .split(translationTokenPattern({capture:true})).map(piece=>isToken(piece)?piece:piece.replace(NUMBERS,value=>add(value,'NUMBER'))).join('')).join('');
+ const remainder=protectedText.text.replace(translationTokenPattern(),'');
  const preserve=!/[\p{L}\p{N}]/u.test(remainder)&&!protectedText.protectedValues.some(v=>v.kind==='TERM'&&v.value!==v.originalValue);
  return {protectedText,preserve};
 }
@@ -62,7 +64,7 @@ function preparedCell(cell,policy,language){
  const protection=protectCell(cell.sourceText,policy.map(t=>({source:t.source,translations:{[language]:t.target}})),language);
  const byToken=new Map(protection.protectedText.protectedValues.map(v=>[v.token,v])),terms=[];
  let protectedOffset=0,sourceOffset=0;
- for(const m of protection.protectedText.text.matchAll(/__CW_[A-Z0-9_]+?__/g)){
+ for(const m of protection.protectedText.text.matchAll(translationTokenPattern())){
    const plain=protection.protectedText.text.slice(protectedOffset,m.index),item=byToken.get(m[0]);
    check(item&&cell.sourceText.slice(sourceOffset,sourceOffset+plain.length)===plain,'TABLE_GLOSSARY_BINDING','Не воспроизведён исходный диапазон защиты термина.');sourceOffset+=plain.length;
    const original=item.originalValue??item.value,end=sourceOffset+original.length;
@@ -96,7 +98,7 @@ function requestFor(document,snapshot,targets,language,request){
    check(sourceContextUnitId&&readOnlyDocumentContext.currentUnitIds.includes(sourceContextUnitId),'TABLE_TRANSLATION_BINDING','Целевая ячейка не связана с точным исходным элементом контекста.');
    return {id:aliases.get(target.cell.id),sourceContextUnitId,text:target.protectedText.text};
   });
-  return [{role:'system',content:SYSTEM+(readOnlyTerminology?'\n'+TERMINOLOGY_RULE:'')},{role:'user',content:JSON.stringify({targetLanguage:LANGUAGES[language],userTerminologyPreferences:request.instructions||'',targets:mappedTargets,readOnlyDocumentContext,readOnlyTerminology})}];
+  return [{role:'system',content:SYSTEM+' '+RELATION_FIDELITY_RULE+(readOnlyTerminology?'\n'+TERMINOLOGY_RULE:'')},{role:'user',content:JSON.stringify({targetLanguage:LANGUAGES[language],userTerminologyPreferences:request.instructions||'',targets:mappedTargets,readOnlyDocumentContext,readOnlyTerminology})}];
  }});
  return {messages:pack.messages,schema,aliases:targets.map(t=>({alias:aliases.get(t.cell.id),cellId:t.cell.id})),inputBytes:pack.inputBytes,sourceBytes:targets.reduce((n,t)=>n+bytes(t.protectedText.text),0),contextManifest:pack.manifest};
 }
@@ -167,6 +169,7 @@ function validateModelCellValues(source,text,{expectedText=source,glossaryTerms=
  check(same(numbers(source),numbers(text)),'TABLE_TRANSLATION_NUMBERS','Модель изменила или добавила число в отдельной ячейке. Перевод таблицы не принят.');
  check(same(currencies(source),currencies(text)),'TABLE_TRANSLATION_CURRENCY','Модель изменила или добавила валюту в отдельной ячейке.');
  check(same(codes(expectedText),codes(text)),'TABLE_TRANSLATION_CODE','Модель изменила код или добавила символы к идентификатору ячейки.');
+ check(same(blankFieldRuns(source),blankFieldRuns(text)),'TABLE_TRANSLATION_PROTECTED','Модель изменила, заполнила или добавила поле из подчёркиваний.');
  const original=protectCell(source,[],'en').protectedText,expected=protectCell(expectedText,[],'en').protectedText;
  for(const item of original.protectedValues.filter(v=>v.kind==='NAME'))check(source.split(item.value).length===text.split(item.value).length,'TABLE_TRANSLATION_PROTECTED','Модель потеряла или продублировала защищённое имя внутри ячейки.');
  for(const item of expected.protectedValues.filter(v=>v.kind==='CODE'))check(expectedText.split(item.value).length===text.split(item.value).length,'TABLE_TRANSLATION_PROTECTED','Модель потеряла или продублировала защищённый код внутри ячейки.');

@@ -94,7 +94,7 @@ export function buildTranslationContext({document,current,buildMessages,response
  const bindings=freeze({sourceSha256:prepared.sourceSha256,units:prepared.units.map(u=>({unitId:u.id,clauseId:u.clauseId,...(u.cellId!==undefined?{cellId:u.cellId}:{})}))});
  check(Array.isArray(definitionClauseIds)&&new Set(definitionClauseIds).size===definitionClauseIds.length&&definitionClauseIds.every(id=>prepared.source.clauses.some(c=>c.id===id)),'TRANSLATION_CONTEXT_SOURCE','Указано отсутствующее или повторное определение.');
  const allIds=prepared.units.map(u=>u.id),allSet=new Set(allIds),selected=new Set(),reasons=new Map(),omittedGroups=[];
- const makeContext=(ids,scope)=>freeze({protocol:'translation-readonly-context/1',scope,readOnly:true,currentUnitIds:[...selection.ids],units:prepared.units.filter(u=>ids.has(u.id)).map(wireUnit)});
+ const makeContext=(ids,scope)=>freeze({protocol:'translation-readonly-context/1',scope,readOnly:true,units:prepared.units.filter(u=>ids.has(u.id)).map(wireUnit),currentUnitIds:[...selection.ids]});
  let evaluations=0;
  const requestFor=context=>{
   evaluations++;let messages;try{messages=clone(buildMessages(context,bindings));}catch(e){if(e?.code)throw e;fail('TRANSLATION_CONTEXT_REQUEST','Не удалось собрать сообщения перевода: '+String(e?.message||e));}
